@@ -47,7 +47,9 @@ guests join by scanning a QR code with their phones.
 - **🧝 Naughty Elf** (checkbox at the top of the main screen): tick it and an elf sneaks onto a random
   player's phone, then either steals one of their marks or marks a space for them (usually one that wasn't called).
   It leaves a very long, silly letter, and at the bottom the victim picks who gets the elf next.
-  The 🎲 button sends it to someone random if it gets stuck; untick the box to catch the elf.
+  Or they can **put him to sleep** so nobody gets him, but it costs them a random penalty: a frozen board
+  for 12 seconds, 2 surprise marks, 2 marks erased, losing their review, or a dare shown on the main screen.
+  The 🎲 button wakes him up or sends him to someone random if he gets stuck; untick the box to catch the elf.
   The awards include "Elf's Favorite Victim".
 - **Quick-start tour:** the first time someone joins on their phone, a short tour spotlights each part of the screen
   with a pointing arrow (the ball, tapping to mark, the win pattern, SANTA BINGO, Review calls, gifts, the elf).

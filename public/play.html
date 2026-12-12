@@ -71,6 +71,10 @@
   .elfwalker .loot:empty { display: none; }
   @keyframes elfhop { from { transform: translateY(0) rotate(-10deg); } to { transform: translateY(-10px) rotate(10deg); } }
   @keyframes elfshake { 0% { transform: rotate(-15deg); } 50% { transform: rotate(15deg); } 100% { transform: rotate(-15deg); } }
+  #freeze { position: absolute; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; flex-direction: column;
+    background: rgba(170, 220, 255, .55); border-radius: 14px; backdrop-filter: blur(2px); color: #08406b; font-weight: 900; font-size: 22px; text-align: center; text-shadow: 0 1px 0 white; }
+  #freeze.show { display: flex; }
+  #freeze b { font-size: 56px; }
   #card .cell.elfwiggle { animation: elfshake .1s linear infinite; }
   .elfpuff { position: fixed; z-index: 71; font-size: 40px; pointer-events: none; animation: puff .9s ease-out forwards; }
   @keyframes puff { from { transform: scale(.3); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
@@ -142,7 +146,7 @@
   <div class="patline" id="patLine"></div>
   <div class="banner pause" id="pauseBanner"></div>
   <div class="banner out" id="outBanner">⭐ BLACKED OUT! ⭐<br>No more gift exchanges for you.</div>
-  <div class="card" id="card"></div>
+  <div style="position:relative"><div class="card" id="card"></div><div id="freeze"></div></div>
   <button class="btn" id="bingoBtn">🎅 SANTA BINGO!</button>
   <button class="btn ghost" id="reviewBtn">📋 Review calls</button>
   <div class="tip">Tap a space when its number is called. Tap again to un-mark it.</div>
@@ -160,6 +164,7 @@
     <div class="sendbox">
       <h3>Who gets the elf next? 😈</h3>
       <div class="targets" id="elfTargets"></div>
+      <button class="btn ghost" id="elfSleep" style="margin-top:12px;width:100%;font-size:16px;color:#1f7a3f;border-color:#1f7a3f">😴 Put him to sleep instead<br><small>(no one gets him… but you get a random penalty!)</small></button>
     </div>
   </div>
 </div>
@@ -329,7 +334,30 @@ function showResult(c) {
   $('resultModal').classList.add('show');
 }
 // ---------- naughty elf ----------
+// sleeping-elf penalties on this phone
+let frozenUntil = 0, napShown = null;
+setInterval(() => {
+  const left = Math.ceil((frozenUntil - Date.now()) / 1000);
+  const f = $('freeze'); if (!f) return;
+  if (left > 0) { f.classList.add('show'); f.innerHTML = `<b>🧊</b>Board frozen!<br>${left}s`; }
+  else f.classList.remove('show');
+}, 200);
+function handleNap(s) {
+  const me = s.me;
+  if (me.frozenLeft > 0) frozenUntil = Math.max(frozenUntil, Date.now() + me.frozenLeft); else if (frozenUntil > Date.now() + 500) frozenUntil = 0;
+  const nap = s.elf && s.elf.nap;
+  if (!nap || seenElf.has(nap.id)) return;
+  seenElf.add(nap.id); localStorage.setItem(KEY + ':elf', JSON.stringify([...seenElf].slice(-30)));
+  $('elfModal').classList.remove('show');
+  $('resEmoji').textContent = '😴🧝💤';
+  $('resTitle').textContent = 'The elf is asleep… but you pay the price!';
+  $('resText').textContent = nap.text;
+  $('resultModal').classList.add('show');
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  (nap.idxs || []).forEach(i => { const el = $('card').querySelector(`.cell[data-i="${i}"]`); if (el) { el.classList.add('elfwiggle'); setTimeout(() => el.classList.remove('elfwiggle'), 1500); } });
+}
 function handleElf(s) {
+  handleNap(s);
   const elf = s.elf;
   const ev = elf && elf.event;
   if (ev && !seenElf.has(ev.id) && !elfBusy) {
@@ -350,6 +378,12 @@ function handleElf(s) {
     $('elfModal').classList.remove('show'); elfLetterFor = null;
   }
 }
+$('elfSleep').onclick = async () => {
+  const b = $('elfSleep'); b.disabled = true;
+  try { await api('/api/elf/send', { code: CODE, playerId, targetId: 'sleep' }); }
+  catch (err) { toast(err.message); }
+  b.disabled = false;
+};
 $('elfTargets').addEventListener('click', async e => {
   const b = e.target.closest('button[data-id]');
   if (!b) return;
@@ -374,6 +408,7 @@ $('helpBtn').onclick = () => Tour.start(state && state.me ? state.me.name : '');
 $('card').addEventListener('click', e => {
   const el = e.target.closest('.cell[data-i]');
   if (!el || !state || state.me.pendingClaim || state.me.blackout) return;
+  if (frozenUntil > Date.now()) { toast('🧊 Your board is frozen!'); return; }
   el.classList.toggle('on');
   api('/api/mark', { code: CODE, playerId, idx: +el.dataset.i }).catch(err => toast(err.message));
 });

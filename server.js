@@ -177,6 +177,45 @@ function elfSend(g, from, target) {
     event: { id: id(10), to: target.id, toName: target.name, fromName: from ? from.name : null, action, idx, num: idx === null ? null : target.card[idx], at: Date.now() },
   };
 }
+// putting the elf to sleep costs the sleeper one random penalty
+const ELF_DARES = [
+  'Stand up and sing the first line of “Jingle Bells” — loud!',
+  'Do your best reindeer impression for 5 seconds!',
+  'Do a little elf dance in front of everyone!',
+  'Yell “HO HO HO, MERRY CHRISTMAS!” as loud as you can!',
+  'Tell the room your most embarrassing Christmas memory!',
+  'Give a 10-second speech about why you deserve the best gift!',
+];
+const FREEZE_MS = 12000;
+function elfNap(g, p) {
+  const drawn = new Set(g.drawn);
+  const kinds = ['freeze', 'extra', 'erase', 'dare'];
+  if ((p.reviewsLeft ?? 1) > 0) kinds.push('noreview');
+  let kind = kinds[crypto.randomInt(kinds.length)];
+  const unmarked = p.card.map((_, i) => i).filter(i => i !== FREE && !p.marks.includes(i));
+  const marked = p.marks.filter(i => i !== FREE);
+  if (kind === 'extra' && unmarked.length < 1) kind = 'freeze';
+  if (kind === 'erase' && marked.length < 1) kind = 'extra';
+  if (kind === 'extra' && unmarked.length < 1) kind = 'freeze';
+  const pickN = (list, n) => { const a = list.slice(), out = []; while (a.length && out.length < n) out.push(a.splice(crypto.randomInt(a.length), 1)[0]); return out; };
+  let idxs = [], text, dare = null;
+  if (kind === 'freeze') { p.frozenUntil = Date.now() + FREEZE_MS; text = `The elf yawned and FROZE your board for ${FREEZE_MS / 1000} seconds! 🧊`; }
+  else if (kind === 'extra') {
+    const wrong = unmarked.filter(i => !drawn.has(p.card[i]));
+    idxs = pickN(wrong.length >= 2 ? wrong : unmarked, 2);
+    p.marks = [...p.marks, ...idxs];
+    text = `The elf sleep-scribbled ${idxs.length} extra space${idxs.length > 1 ? 's' : ''} on your board! ✏️ Better find ${idxs.length > 1 ? 'them' : 'it'}…`;
+  } else if (kind === 'erase') {
+    const good = marked.filter(i => drawn.has(p.card[i]));
+    idxs = pickN(good.length ? good : marked, 2);
+    p.marks = p.marks.filter(i => !idxs.includes(i));
+    text = `The elf rolled over in his sleep and rubbed out ${idxs.length} of your marks! 🧽 Find ${idxs.length > 1 ? 'them' : 'it'} again!`;
+  } else if (kind === 'noreview') { p.reviewsLeft = 0; text = 'The elf is snoring on your Review button. No review for you this round! 📋💤'; }
+  else { dare = ELF_DARES[crypto.randomInt(ELF_DARES.length)]; text = `The elf only sleeps if you do this: ${dare} 🎤`; }
+  p.elfNaps = (p.elfNaps || 0) + 1;
+  g.elf = { on: true, holder: null, sleeping: true, event: null, nap: { id: id(10), to: p.id, name: p.name, kind, text, dare, idxs, at: Date.now() } };
+  return g.elf.nap;
+}
 function elfSendRandom(g, exceptId, from = null) {
   const list = elfTargets(g, exceptId);
   if (!list.length) { if (g.elf) g.elf.holder = null; return false; }
@@ -223,7 +262,7 @@ function hostView(g) {
     queued: Math.max(0, g.claims.length - 1),
     lines: patternOf(g).shapes.map(l => l.cells),
     pattern: patternInfo(g),
-    elf: g.elf ? { on: true, holderName: g.elf.holder && P(g, g.elf.holder) ? P(g, g.elf.holder).name : null, event: g.elf.event || null } : null,
+    elf: g.elf ? { on: true, holderName: g.elf.holder && P(g, g.elf.holder) ? P(g, g.elf.holder).name : null, event: g.elf.event || null, sleeping: !!g.elf.sleeping, nap: g.elf.nap || null } : null,
     patterns: Object.entries(PATTERNS).map(([key, pt]) => ({ key, name: pt.name, emoji: pt.emoji, cells: pt.show || pt.shapes[0].cells })),
   };
 }
@@ -235,7 +274,7 @@ function playerView(g, pid) {
     role: 'player',
     code: g.code, name: g.name, round: g.round,
     current: g.current, drawnCount: g.drawn.length,
-    me: { id: p.id, name: p.name, card: p.card, marks: p.marks, gifts: p.gifts || 0, blackout: !!p.blackout, pendingClaim: !!p.pendingClaim, falseClaims: p.falseClaims || 0, reviewsLeft: p.reviewsLeft ?? 1, notice: p.notice || null },
+    me: { id: p.id, name: p.name, card: p.card, marks: p.marks, gifts: p.gifts || 0, blackout: !!p.blackout, pendingClaim: !!p.pendingClaim, falseClaims: p.falseClaims || 0, reviewsLeft: p.reviewsLeft ?? 1, notice: p.notice || null, frozenLeft: Math.max(0, (p.frozenUntil || 0) - Date.now()) },
     claim: c ? {
       claimId: c.claimId, name: c.name, isMe: c.playerId === pid, revealed: c.revealed, yelled: c.yelled,
       verdict: c.revealed ? c.verdict : null, roast: c.revealed && c.wrong ? c.roast : null, wrong: c.revealed ? c.wrong : null,
@@ -248,6 +287,8 @@ function playerView(g, pid) {
       holderName: g.elf.holder && P(g, g.elf.holder) ? P(g, g.elf.holder).name : null,
       event: g.elf.event && g.elf.event.to === pid ? g.elf.event : null,
       targets: g.elf.holder === pid ? elfTargets(g, pid).map(x => ({ id: x.id, name: x.name })) : [],
+      sleeping: !!g.elf.sleeping,
+      nap: g.elf.nap && g.elf.nap.to === pid ? g.elf.nap : null,
     } : null,
   };
 }
@@ -388,6 +429,7 @@ const routes = {
     const i = Number(idx);
     if (!(i >= 0 && i < 25) || i === FREE) return json(res, 400, { error: 'Bad cell' });
     if (p.pendingClaim) return json(res, 409, { error: 'Your board is being checked!' });
+    if (p.frozenUntil > Date.now()) return json(res, 409, { error: '🧊 Your board is frozen!' });
     p.marks = p.marks.includes(i) ? p.marks.filter(x => x !== i) : [...p.marks, i];
     notifyPlayers(code, [p.id]);
     json(res, 200, { ok: true });
@@ -552,6 +594,12 @@ const routes = {
     const from = P(g, playerId);
     if (!from || !g.elf) return json(res, 409, { error: 'The elf has left the building.' });
     if (g.elf.holder !== playerId) return json(res, 409, { error: "You don't have the elf!" });
+    if (targetId === 'sleep') {
+      const nap = elfNap(g, from);
+      if (nap.kind === 'freeze') setTimeout(() => notifyPlayers(code, [from.id]), FREEZE_MS + 100);
+      broadcast(code);
+      return json(res, 200, { ok: true, nap });
+    }
     if (targetId === 'random') {
       // nobody else can take it: the elf goes back to "looking for a victim" so this phone isn't stuck on the letter
       if (!elfSendRandom(g, playerId, from)) { broadcast(code); return json(res, 409, { error: 'Nobody else to send it to — the elf will wait for someone new!' }); }

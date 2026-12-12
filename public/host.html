@@ -192,6 +192,13 @@
   .voicebox .vnote { opacity: .75; font-weight: 700; font-size: 1.8vh; margin-bottom: 1.6vh; }
   .voicebox .vtip { background: rgba(245,197,66,.15); border: 2px solid var(--gold); border-radius: 14px; padding: 1.4vh 1.4vw; font-weight: 700; font-size: 1.9vh; margin-bottom: 2vh; line-height: 1.4; }
   .peekhint { opacity: .75; font-weight: 800; font-size: 1.9vh; margin: -0.4vh 0 1vh; }
+.elfnap { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 90; background: #fff; color: #1f7a3f; border: 6px solid #2a9d4a;
+  border-radius: 24px; padding: 18px 34px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.5); animation: napIn .4s ease-out; max-width: 80vw; }
+@keyframes napIn { from { transform: translateX(-50%) scale(.3); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+.elfnap span { display: block; font-size: 64px; }
+.elfnap b { display: block; font-size: 34px; }
+.elfnap small { display: block; font-size: 22px; color: #c8102e; font-weight: 800; margin-top: 6px; }
+.elfnap .dare { font-size: 30px; color: #c8102e; font-weight: 900; margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -720,11 +727,11 @@ setInterval(() => {
 }, 250);
 
 // ---------- naughty elf ----------
-let lastElfEvent, elfLine = Promise.resolve();
+let lastElfEvent, lastNap, elfLine = Promise.resolve();
 function renderElf(s) {
   $('elfChk').checked = !!s.elf;
   $('elfRandom').style.display = s.elf ? 'inline-block' : 'none';
-  $('elfStatus').textContent = !s.elf ? 'off' : s.elf.holderName ? `is with ${s.elf.holderName}` : 'looking for a victim…';
+  $('elfStatus').textContent = !s.elf ? 'off' : s.elf.sleeping ? 'is asleep 💤 (🎲 wakes him)' : s.elf.holderName ? `is with ${s.elf.holderName}` : 'looking for a victim…';
   const ev = s.elf && s.elf.event;
   if (ev && lastElfEvent !== undefined && ev.id !== lastElfEvent) {
     elfLine = elfLine.then(async () => {
@@ -734,9 +741,30 @@ function renderElf(s) {
       run.innerHTML = `<small>off to ${esc(ev.toName)}’s board!</small><span>🧝</span>`;
       document.body.appendChild(run);
       setTimeout(() => run.remove(), 2000);
-      await Voice.say(ev.fromName ? `Uh oh! ${ev.fromName} sent the naughty elf to ${ev.toName}!` : `Uh oh! The naughty elf is sneaking onto ${ev.toName}'s board!`, 2);
+      await Voice.say(ev.fromName ? `Uh oh! ${ev.fromName} sent the naughty elf to ${ev.toName}!` : `Uh oh! The naughty elf is sneaking onto ${ev.toName}'s board!`, 1);
     });
   }
+  // someone put the elf to sleep: announce their penalty to the room
+  const nap = s.elf && s.elf.nap;
+  if (nap && lastNap !== undefined && nap.id !== lastNap) {
+    elfLine = elfLine.then(async () => {
+      await settle();
+      const said = {
+        freeze: `${nap.name} put the naughty elf to sleep... and got their board frozen!`,
+        extra: `${nap.name} put the naughty elf to sleep... and he scribbled on their board!`,
+        erase: `${nap.name} put the naughty elf to sleep... and he erased some of their marks!`,
+        noreview: `${nap.name} put the naughty elf to sleep... and lost their review!`,
+        dare: `${nap.name} put the naughty elf to sleep! But first... ${nap.dare}`,
+      }[nap.kind];
+      const b = document.createElement('div');
+      b.className = 'elfnap';
+      b.innerHTML = `<span>😴🧝💤</span><b>${esc(nap.name)} put the elf to sleep!</b>${nap.kind === 'dare' ? `<div class="dare">${esc(nap.dare)}</div>` : `<small>${esc({ freeze: 'Penalty: board frozen 🧊', extra: 'Penalty: 2 surprise marks ✏️', erase: 'Penalty: 2 marks erased 🧽', noreview: 'Penalty: no review this round 📋' }[nap.kind])}</small>`}`;
+      document.body.appendChild(b);
+      setTimeout(() => b.remove(), nap.kind === 'dare' ? 9000 : 5000);
+      await Voice.say(said, 1);
+    });
+  }
+  lastNap = nap ? nap.id : null;
   lastElfEvent = ev ? ev.id : null;
 }
 $('elfChk').onchange = async () => {
