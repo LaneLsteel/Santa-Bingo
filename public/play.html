@@ -14,7 +14,10 @@
   .lead { text-align: center; font-size: 18px; opacity: .9; margin: 10px 0 24px; }
   #joinForm { display: grid; gap: 14px; padding: 20px; }
   #joinForm .btn { font-size: 22px; padding: 16px; }
-  .selfie { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.12); border: 2px dashed rgba(255,255,255,.5); border-radius: 14px; padding: 10px 14px; cursor: pointer; font-weight: 800; font-size: 17px; text-align: left; }
+  #camModal .box { text-align: center; }
+  #camVideo { width: 70vw; max-width: 320px; aspect-ratio: 1; object-fit: cover; border-radius: 50%; transform: scaleX(-1); background: #000; border: 5px solid var(--gold); display: block; margin: 0 auto 14px; }
+  #camModal .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .selfie { color: white; font-family: inherit; width: 100%; display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.12); border: 2px dashed rgba(255,255,255,.5); border-radius: 14px; padding: 10px 14px; cursor: pointer; font-weight: 800; font-size: 17px; text-align: left; }
   .selfie small { display: block; font-weight: 600; opacity: .8; font-size: 13px; }
   #selfiePrev { font-size: 40px; line-height: 1; }
   #selfiePrev .face { --s: 56px; }
@@ -135,11 +138,11 @@
   <div class="lead" id="joinLead">Type your name to get your board!</div>
   <form class="panel" id="joinForm">
     <input type="text" id="nameInput" placeholder="Your name" maxlength="20" autocomplete="off" autocapitalize="words">
-    <label class="selfie" id="selfieBtn">
+    <button type="button" class="selfie" id="selfieBtn">
       <span id="selfiePrev">📸</span>
-      <span id="selfieTxt">Take a selfie <small>(optional — the elf might draw on it 😈)</small></span>
-      <input type="file" accept="image/*" capture="user" id="selfieInput" hidden>
-    </label>
+      <span id="selfieTxt">Take a selfie <small>(optional)</small></span>
+    </button>
+    <input type="file" accept="image/*" id="selfieInput" hidden>
     <button class="btn" type="submit">Get my board 🎄</button>
     <div class="err" id="joinErr"></div>
   </form>
@@ -153,7 +156,7 @@
       <div id="callBall"></div>
       <div class="lab" id="callLab"></div>
     </div>
-    <div class="me"><label id="meFace" title="Tap to change your picture"><input type="file" accept="image/*" capture="user" id="retakeInput" hidden><span id="meFaceImg"></span></label><span id="meName"></span></div>
+    <div class="me"><span id="meFace" title="Tap to change your picture"><span id="meFaceImg"></span></span><input type="file" accept="image/*" id="retakeInput" hidden><span id="meName"></span></div>
   </div>
   <div class="patline" id="patLine"></div>
   <div class="banner pause" id="pauseBanner"></div>
@@ -167,10 +170,23 @@
 
 <div class="screen" id="msgScreen"><div class="center-msg" id="msgText"></div></div>
 
+<!-- in-page selfie camera -->
+<div class="modal" id="camModal">
+  <div class="box">
+    <h2>Say “Merry Christmas!” 📸</h2>
+    <video id="camVideo" autoplay playsinline muted></video>
+    <div class="row">
+      <button class="btn green" id="camSnap" type="button">📸 Snap!</button>
+      <button class="btn ghost" id="camCancel" type="button">Cancel</button>
+    </div>
+    <button class="btn ghost small" id="camFile" type="button" style="margin-top:10px">Use a photo instead</button>
+  </div>
+</div>
+
 <!-- naughty elf letter -->
 <div class="modal" id="elfModal">
   <div class="box">
-    <div class="elfhead"><span id="elfFace"></span>🧝</div>
+    <div class="elfhead">🧝</div>
     <h2>A letter from the Naughty Elf!</h2>
     <div class="letter" id="elfLetter"></div>
     <div class="sendbox">
@@ -219,30 +235,96 @@ async function start() {
   if (playerId) return connect();
   $('joinLead').innerHTML = `Joining <b>${esc(g.name)}</b><br>Type your name to get your board!`;
   show('joinScreen');
-  setTimeout(() => $('nameInput').focus(), 200);
+  $('nameInput').value = sessionStorage.getItem(JOIN_KEY + ':name') || '';
+  showSelfie();
+  if (!$('nameInput').value) setTimeout(() => $('nameInput').focus(), 200);
 }
 
-let selfie = null;
-$('selfieInput').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  try {
-    selfie = await shrinkPhoto(f);
+// ---------- selfie ----------
+// the name and photo are remembered, so nothing is lost if the phone reloads the page while the camera is open
+const JOIN_KEY = 'santaJoin:' + CODE;
+let selfie = sessionStorage.getItem(JOIN_KEY + ':photo') || null;
+$('nameInput').addEventListener('input', () => sessionStorage.setItem(JOIN_KEY + ':name', $('nameInput').value));
+function showSelfie() {
+  if (selfie) {
     $('selfiePrev').innerHTML = `<span class="face"><img src="${selfie}" alt=""></span>`;
     $('selfieTxt').innerHTML = 'Looking good! <small>Tap to retake</small>';
-  } catch { toast('That picture didn’t work — try again!'); }
+  } else {
+    $('selfiePrev').textContent = '📸';
+    $('selfieTxt').innerHTML = 'Take a selfie <small>(optional)</small>';
+  }
+}
+function keepSelfie(pic) {
+  selfie = pic;
+  try { sessionStorage.setItem(JOIN_KEY + ':photo', pic); } catch {}
+  showSelfie();
+}
+// camera right inside the page (needs https); otherwise fall back to the phone's own camera/photo picker
+let camStream = null, camDone = null;
+function openCamera() {
+  return new Promise(async resolve => {
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext)) return resolve('fallback');
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 720 } }, audio: false });
+    } catch { return resolve('fallback'); }
+    $('camVideo').srcObject = camStream;
+    $('camModal').classList.add('show');
+    camDone = resolve;
+  });
+}
+function closeCamera(result) {
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = null; $('camVideo').srcObject = null;
+  $('camModal').classList.remove('show');
+  if (camDone) { const d = camDone; camDone = null; d(result); }
+}
+$('camSnap').onclick = () => {
+  const v = $('camVideo');
+  if (!v.videoWidth) return toast('Camera is still starting…');
+  const side = Math.min(v.videoWidth, v.videoHeight);
+  const c = document.createElement('canvas'); c.width = c.height = 200;
+  const x = c.getContext('2d');
+  x.translate(200, 0); x.scale(-1, 1); // keep it mirrored, like the preview
+  x.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, 200, 200);
+  closeCamera(c.toDataURL('image/jpeg', 0.8));
 };
-$('retakeInput').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  try { await api('/api/photo', { code: CODE, playerId, photo: await shrinkPhoto(f) }); toast('📸 New picture saved!'); }
+$('camCancel').onclick = () => closeCamera(null);
+$('camFile').onclick = () => closeCamera('fallback');
+// returns a photo, or null if they gave up
+let pickTarget = null;
+const canCam = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext);
+async function getSelfie(fileInput) {
+  if (!canCam()) { // open the picker straight from the tap, or some phones block it
+    return new Promise(resolve => { pickTarget = resolve; fileInput.value = ''; fileInput.click(); });
+  }
+  const r = await openCamera();
+  if (r !== 'fallback') return r;
+  return new Promise(resolve => { pickTarget = resolve; fileInput.value = ''; fileInput.click(); });
+}
+async function fromFile(e) {
+  const f = e.target.files[0];
+  const done = pickTarget; pickTarget = null;
+  if (!f) return done && done(null);
+  try { const pic = await shrinkPhoto(f); done ? done(pic) : keepSelfie(pic); }
+  catch { toast('That picture didn’t work — try again!'); done && done(null); }
+}
+$('selfieInput').onchange = fromFile;
+$('retakeInput').onchange = fromFile;
+$('selfieBtn').onclick = async () => { const pic = await getSelfie($('selfieInput')); if (pic) keepSelfie(pic); };
+$('meFace').onclick = async () => {
+  const pic = await getSelfie($('retakeInput'));
+  if (!pic) return;
+  try { await api('/api/photo', { code: CODE, playerId, photo: pic }); toast('📸 New picture saved!'); }
   catch (err) { toast(err.message); }
-  e.target.value = '';
 };
+
 $('joinForm').onsubmit = async e => {
   e.preventDefault();
   $('joinErr').textContent = '';
   try {
     const r = await api('/api/join', { code: CODE, name: $('nameInput').value, photo: selfie });
     playerId = r.playerId; localStorage.setItem(KEY, playerId);
+    sessionStorage.removeItem(JOIN_KEY + ':name'); sessionStorage.removeItem(JOIN_KEY + ':photo');
     connect();
   } catch (err) { $('joinErr').textContent = err.message; }
 };
@@ -262,7 +344,7 @@ function render(s) {
   $('gifts').textContent = `🎁 ${me.gifts}`;
   $('meName').textContent = me.name;
   const faceKey = `${me.photoV}|${me.doodles.join(',')}`;
-  if ($('meFaceImg').dataset.k !== faceKey) { $('meFaceImg').dataset.k = faceKey; $('meFaceImg').innerHTML = faceHTML(me, { size: '34px' }); }
+  if ($('meFaceImg').dataset.k !== faceKey) { $('meFaceImg').dataset.k = faceKey; $('meFaceImg').innerHTML = faceHTML(me, { size: '34px', doodles: [] }); } // your own phone never shows the elf's doodles
   $('patLine').innerHTML = `${miniPattern(s.pattern.cells)} Win with: ${s.pattern.emoji} ${esc(s.pattern.name)}`;
 
   // current call, top middle
@@ -399,7 +481,6 @@ function handleElf(s) {
     return;
   }
   if (elf && elf.holderIsMe && !elfBusy && ev) {
-    if (elfLetterFor !== ev.id) { $('elfFace').innerHTML = faceHTML(s.me, { size: '90px', drawNew: ev.doodle }); }
     if (elfLetterFor !== ev.id) { elfLetterFor = ev.id; $('elfLetter').innerHTML = elfLetter(ev, s.me.name); $('elfModal').querySelector('.box').scrollTop = 0; }
     $('elfTargets').innerHTML = elf.targets.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<button class="btn" data-id="${t.id}">${esc(t.name)}</button>`).join('') +
       `<button class="btn gold rand" data-id="random">🎲 Surprise me (random)</button>`;

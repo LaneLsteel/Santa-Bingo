@@ -40,6 +40,7 @@ guests join by scanning a QR code with their phones.
   Picture frame. The pattern shows on the main screen and every phone.
 - **✏️ Roasts** (on the home page, next to each game, so the TV never shows them): write your own roast lines.
   Type {name} to put the person's name in, e.g. "{name}, put the eggnog down and read the board!"
+  There are 148 built-in roasts, and no roast is ever used twice in the same game (yours are used first).
 - **🏆 Awards** reveals the end-of-night awards one by one: Gift Grabber, Can't Read, Silent Night
   (forgot to yell) and Most Pranked, which finally reveals how many fake marks you snuck onto their board.
 - Phones play a jingle and buzz when someone hits SANTA BINGO, and try to stay awake while the game is open
@@ -52,10 +53,11 @@ guests join by scanning a QR code with their phones.
   The 🎲 button wakes him up or sends him to someone random if he gets stuck; untick the box to catch the elf.
   The awards include "Elf's Favorite Victim".
 - **📸 Selfies:** when guests type their name they can tap **Take a selfie** (optional). Their picture shows next to
-  their name on the Gift Board, the join screen and their phone (tap it on the phone to retake). Every time the elf
-  attacks someone, the big screen shows their picture while the elf draws on it: devil horns, buck teeth, a mustache,
-  a unibrow, glasses, a clown nose and more. Doodles stay all night (up to 4 at a time). No selfie? The elf draws on
-  their initial instead.
+  their name on the Gift Board, the join screen and their phone (tap it on the phone to retake). On the website the
+  camera opens right inside the page. Every time the elf attacks someone, the big screen shows their picture while
+  the elf silently draws on it: devil horns, buck teeth, a mustache, a unibrow, glasses, a clown nose and more.
+  It's a secret: no captions, and the victim's own phone never shows the doodles. Doodles stay all night
+  (up to 4 at a time). No selfie? The elf draws on their initial instead.
 - **Quick-start tour:** the first time someone joins on their phone, a short tour spotlights each part of the screen
   with a pointing arrow (the ball, tapping to mark, the win pattern, SANTA BINGO, Review calls, gifts, the elf).
   They can **Skip** at any step. It only shows once per phone; **❓ How to play** at the bottom replays it.

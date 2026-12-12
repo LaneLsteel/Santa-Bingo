@@ -215,12 +215,21 @@ function faceHTML(p, opts = {}) {
 }
 // turn a camera photo into a small square JPEG (about 10-20 KB)
 async function shrinkPhoto(file) {
-  const url = URL.createObjectURL(file);
+  // createImageBitmap is the most reliable on phones (and turns sideways photos upright); plain <img> is the backup
+  let src, w, h, cleanup = () => {};
   try {
-    const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
-    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    src = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    w = src.width; h = src.height; cleanup = () => src.close && src.close();
+  } catch {
+    const url = URL.createObjectURL(file);
+    src = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+    w = src.naturalWidth; h = src.naturalHeight; cleanup = () => URL.revokeObjectURL(url);
+  }
+  try {
+    if (!w || !h) throw new Error('empty picture');
+    const side = Math.min(w, h);
     const c = document.createElement('canvas'); c.width = c.height = 200;
-    c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 200, 200);
+    c.getContext('2d').drawImage(src, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 200, 200);
     return c.toDataURL('image/jpeg', 0.8);
-  } finally { URL.revokeObjectURL(url); }
+  } finally { cleanup(); }
 }

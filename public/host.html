@@ -207,7 +207,7 @@
 .elfscene .hd { font-size: 3.6vh; font-weight: 900; margin-bottom: 1.5vh; }
 .elfscene .hd b { color: #c8102e; }
 .elfscene .ft { font-size: 3.4vh; font-weight: 900; color: #c8102e; margin-top: 1.5vh; min-height: 4vh; opacity: 0; animation: ftIn .4s ease-out 2.4s forwards; }
-.elfscene .art { position: relative; width: 38vh; height: 38vh; margin: 2vh auto 0; }
+.elfscene .art { position: relative; width: 38vh; height: 38vh; margin: 0 auto; }
 .elfscene .art .face img, .elfscene .art .face .initial { border: 6px solid #2a9d4a; }
 .elfscene .pen { position: absolute; font-size: 9vh; left: 50%; top: 40%; animation: scribble 2.3s ease-in-out .3s both; filter: drop-shadow(0 4px 4px rgba(0,0,0,.4)); }
 @keyframes sceneIn { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
@@ -758,13 +758,12 @@ function renderElf(s) {
       const victim = { id: ev.to, name: ev.toName, photoV: ev.toPhotoV };
       const scene = document.createElement('div');
       scene.className = 'elfscene' + (state && state.claim ? ' corner' : '');
-      scene.innerHTML = `<div class="hd">🧝 The naughty elf got <b>${esc(ev.toName)}</b>!</div>
-        <div class="art">${faceHTML(victim, { size: '100%', doodles: ev.doodles, drawNew: ev.doodle })}<span class="pen">🧝✏️</span></div>
-        <div class="ft">${d ? `${esc(ev.toName)} got ${esc(d.name)}! ${d.emoji}` : ''}</div>`;
+      // the drawing itself is silent: no captions, no voice, just the elf scribbling
+      scene.innerHTML = `<div class="art">${faceHTML(victim, { size: '100%', doodles: ev.doodles, drawNew: ev.doodle })}<span class="pen">🧝✏️</span></div>`;
+      await Voice.say(ev.fromName ? `Uh oh! ${ev.fromName} sent the naughty elf to ${ev.toName}!` : `Uh oh! The naughty elf is sneaking onto ${ev.toName}'s board!`, 1);
       document.body.appendChild(scene);
       Sound.unlock(); Sound.sneak();
-      const said = Voice.say((ev.fromName ? `Uh oh! ${ev.fromName} sent the naughty elf to ${ev.toName}!` : `Uh oh! The naughty elf is sneaking onto ${ev.toName}'s board!`) + (d ? ` Nice ${d.name.replace(/^an? /, '')}, ${ev.toName}!` : ''), 1);
-      await Promise.all([said, sleep(4800)]);
+      await sleep(3600);
       scene.classList.add('bye');
       setTimeout(() => scene.remove(), 500);
     });

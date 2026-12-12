@@ -58,7 +58,7 @@
     <div class="note" id="roastFor"></div>
     <div class="note">One roast per line. Type <b>{name}</b> and it becomes the person's name, e.g.
       <i>“{name}, put the eggnog down and read the board!”</i><br>
-      Leave it empty to use the built-in roasts. Nobody sees these until someone gets caught 😈</div>
+      Yours are used first, then the 148 built-in roasts. No roast is used twice in the same game. Nobody sees these until someone gets caught 😈</div>
     <textarea id="roastText" placeholder="How embarrassing, you don't know how to read!"></textarea>
     <div class="row">
       <button class="btn ghost" onclick="document.getElementById('roastModal').classList.remove('show')">Cancel</button>
@@ -100,7 +100,7 @@
     const r = await api('/api/games/roasts', { code });
     document.getElementById('roastFor').innerHTML = `For the game <b>${esc(name)}</b>.`;
     document.getElementById('roastText').value = r.roasts.join('\n');
-    document.getElementById('roastText').placeholder = r.defaults.join('\n');
+    document.getElementById('roastText').placeholder = r.defaults.slice(0, 5).join('\n');
     document.getElementById('roastModal').classList.add('show');
   }
   document.getElementById('roastSave').onclick = async () => {
