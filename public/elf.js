@@ -40,6 +40,10 @@ const ELF_LETTERS = [
 ];
 
 function elfDeed(ev) {
+  const art = ev.doodle && typeof DOODLES !== 'undefined' && DOODLES[ev.doodle] ? ` Oh, and while I was there I drew <b>${DOODLES[ev.doodle].name}</b> on your picture ${DOODLES[ev.doodle].emoji} for the WHOLE room to see. It's on the big screen. Everyone saw. It's art.` : '';
+  return elfDeedBase(ev) + art;
+}
+function elfDeedBase(ev) {
   if (ev.idx === null) return 'I tried to mess with your board, but there was nothing to mess with, so I just licked your screen. You may want to wipe it. Or not. Your choice.';
   const label = labelOf(ev.num);
   return ev.action === 'steal'

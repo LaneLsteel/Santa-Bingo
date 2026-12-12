@@ -181,3 +181,46 @@ function miniPattern(cells, cls = '') {
 Sound.sneak = function () {
   [196, 233, 196, 262, 196, 233, 294, 262].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.18, i * 0.27));
 };
+
+// ---------- player photos + the elf's doodles ----------
+// doodles are drawn on a 100x100 face (photo is cropped square, face roughly centered)
+const DOODLES = {
+  horns: { name: 'devil horns', emoji: '😈', svg: '<path d="M31 30 Q19 13 29 1 Q31 17 42 24 Z" fill="#e01b24" stroke="#5a0000" stroke-width="2.5"/><path d="M69 30 Q81 13 71 1 Q69 17 58 24 Z" fill="#e01b24" stroke="#5a0000" stroke-width="2.5"/>' },
+  teeth: { name: 'buck teeth', emoji: '🐰', svg: '<rect x="41" y="66" width="9" height="14" rx="2" fill="#fff" stroke="#111" stroke-width="2"/><rect x="50" y="66" width="9" height="14" rx="2" fill="#fff" stroke="#111" stroke-width="2"/>' },
+  mustache: { name: 'a curly mustache', emoji: '🥸', svg: '<path d="M50 62 Q42 55 34 61 Q28 67 21 61 Q28 75 42 67 Q47 64 50 66 Q53 64 58 67 Q72 75 79 61 Q72 67 66 61 Q58 55 50 62 Z" fill="#111" stroke="#111" stroke-width="1.5"/>' },
+  unibrow: { name: 'a unibrow', emoji: '🤨', svg: '<path d="M27 38 Q39 30 50 37 Q61 30 73 38" fill="none" stroke="#111" stroke-width="6" stroke-linecap="round"/>' },
+  glasses: { name: 'nerdy glasses', emoji: '🤓', svg: '<circle cx="38" cy="45" r="10" fill="none" stroke="#111" stroke-width="3.5"/><circle cx="62" cy="45" r="10" fill="none" stroke="#111" stroke-width="3.5"/><path d="M48 45 Q50 41 52 45 M28 43 L19 39 M72 43 L81 39" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round"/>' },
+  nose: { name: 'a clown nose', emoji: '🤡', svg: '<circle cx="50" cy="55" r="7.5" fill="#ff2d2d" stroke="#8a0000" stroke-width="2"/><circle cx="47.5" cy="52.5" r="1.8" fill="#fff"/>' },
+  goatee: { name: 'a goatee', emoji: '🐐', svg: '<path d="M41 80 Q50 99 59 80 Q50 85 41 80 Z" fill="#3b2412" stroke="#1a0f06" stroke-width="2"/>' },
+  patch: { name: 'a pirate eye patch', emoji: '🏴‍☠️', svg: '<path d="M18 33 L82 58" fill="none" stroke="#111" stroke-width="3"/><ellipse cx="62" cy="46" rx="11" ry="9" fill="#111" stroke="#111" stroke-width="2"/>' },
+  zit: { name: 'a giant zit', emoji: '😖', svg: '<circle cx="69" cy="61" r="5" fill="#e8434f" stroke="#a01a24" stroke-width="1.5"/><circle cx="68" cy="59.5" r="1.6" fill="#fff6c8"/>' },
+  whiskers: { name: 'cat whiskers', emoji: '🐱', svg: '<path d="M31 58 L13 53 M31 62 L12 62 M31 66 L13 71 M69 58 L87 53 M69 62 L88 62 M69 66 L87 71" fill="none" stroke="#111" stroke-width="2.5" stroke-linecap="round"/>' },
+};
+function doodleSVG(kind, isNew) {
+  const d = DOODLES[kind];
+  if (!d) return '';
+  return `<g class="${isNew ? 'new' : ''}">${d.svg.replace(/<(path|circle|rect|ellipse)/g, '<$1 class="ink" pathLength="1"')}</g>`;
+}
+// p: { id, name, photoV, doodles }; opts: { code, size (css length), drawNew (kind to animate) }
+function faceHTML(p, opts = {}) {
+  const code = opts.code || (typeof CODE !== 'undefined' ? CODE : '');
+  const size = opts.size || '40px';
+  const doodles = (opts.doodles || p.doodles || []).slice();
+  const hue = [...(p.name || '?')].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 360;
+  const pic = p.photoV
+    ? `<img src="/photo?code=${encodeURIComponent(code)}&id=${encodeURIComponent(p.id)}&v=${p.photoV}" alt="">`
+    : `<span class="initial" style="background:hsl(${hue} 55% 42%)">${esc((p.name || '?').trim().charAt(0).toUpperCase())}</span>`;
+  const svg = doodles.length ? `<svg viewBox="0 0 100 100" class="${opts.drawNew ? 'draw' : ''}">${doodles.map(k => doodleSVG(k, k === opts.drawNew)).join('')}</svg>` : '';
+  return `<span class="face" style="--s:${size}">${pic}${svg}</span>`;
+}
+// turn a camera photo into a small square JPEG (about 10-20 KB)
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const c = document.createElement('canvas'); c.width = c.height = 200;
+    c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 200, 200);
+    return c.toDataURL('image/jpeg', 0.8);
+  } finally { URL.revokeObjectURL(url); }
+}

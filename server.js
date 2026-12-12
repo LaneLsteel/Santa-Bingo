@@ -172,9 +172,10 @@ function elfSend(g, from, target) {
     target.marks = action === 'steal' ? target.marks.filter(i => i !== idx) : [...target.marks, idx];
   }
   target.elfHits = (target.elfHits || 0) + 1;
+  const doodle = elfDoodle(target);
   g.elf = {
     on: true, holder: target.id,
-    event: { id: id(10), to: target.id, toName: target.name, fromName: from ? from.name : null, action, idx, num: idx === null ? null : target.card[idx], at: Date.now() },
+    event: { id: id(10), to: target.id, toName: target.name, toPhotoV: target.photoV || 0, doodle, doodles: target.doodles, fromName: from ? from.name : null, action, idx, num: idx === null ? null : target.card[idx], at: Date.now() },
   };
 }
 // putting the elf to sleep costs the sleeper one random penalty
@@ -216,6 +217,20 @@ function elfNap(g, p) {
   g.elf = { on: true, holder: null, sleeping: true, event: null, nap: { id: id(10), to: p.id, name: p.name, kind, text, dare, idxs, at: Date.now() } };
   return g.elf.nap;
 }
+// selfies: small JPEG data URLs from the phone
+function cleanPhoto(photo) {
+  if (typeof photo !== 'string' || photo.length > 300000) return null;
+  return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo) ? photo : null;
+}
+const DOODLE_KINDS = ['horns', 'teeth', 'mustache', 'unibrow', 'glasses', 'nose', 'goatee', 'patch', 'zit', 'whiskers'];
+const MAX_DOODLES = 4;
+function elfDoodle(p) {
+  const have = p.doodles || [];
+  const fresh = DOODLE_KINDS.filter(k => !have.includes(k));
+  const kind = fresh[crypto.randomInt(fresh.length)];
+  p.doodles = [...have, kind].slice(-MAX_DOODLES);
+  return kind;
+}
 function elfSendRandom(g, exceptId, from = null) {
   const list = elfTargets(g, exceptId);
   if (!list.length) { if (g.elf) g.elf.holder = null; return false; }
@@ -255,6 +270,7 @@ function hostView(g) {
       id: p.id, name: p.name, gifts: p.gifts || 0, falseClaims: p.falseClaims || 0,
       forfeits: p.forfeits || 0, blackout: !!p.blackout, online: onlineCount(g.code, p.id) > 0, marked: p.marks.length - 1,
       card: p.card, marks: p.marks, pendingClaim: !!p.pendingClaim, pranked: p.pranked || 0, elfHits: p.elfHits || 0, joinedAt: p.joinedAt || 0,
+      photoV: p.photoV || 0, doodles: p.doodles || [],
     })).sort((a, b) => b.gifts - a.gifts || a.name.localeCompare(b.name)),
     claim: g.claims[0] || null,
     review: g.review || null,
@@ -274,7 +290,7 @@ function playerView(g, pid) {
     role: 'player',
     code: g.code, name: g.name, round: g.round,
     current: g.current, drawnCount: g.drawn.length,
-    me: { id: p.id, name: p.name, card: p.card, marks: p.marks, gifts: p.gifts || 0, blackout: !!p.blackout, pendingClaim: !!p.pendingClaim, falseClaims: p.falseClaims || 0, reviewsLeft: p.reviewsLeft ?? 1, notice: p.notice || null, frozenLeft: Math.max(0, (p.frozenUntil || 0) - Date.now()) },
+    me: { id: p.id, name: p.name, card: p.card, marks: p.marks, gifts: p.gifts || 0, blackout: !!p.blackout, pendingClaim: !!p.pendingClaim, falseClaims: p.falseClaims || 0, reviewsLeft: p.reviewsLeft ?? 1, notice: p.notice || null, frozenLeft: Math.max(0, (p.frozenUntil || 0) - Date.now()), photoV: p.photoV || 0, doodles: p.doodles || [] },
     claim: c ? {
       claimId: c.claimId, name: c.name, isMe: c.playerId === pid, revealed: c.revealed, yelled: c.yelled,
       verdict: c.revealed ? c.verdict : null, roast: c.revealed && c.wrong ? c.roast : null, wrong: c.revealed ? c.wrong : null,
@@ -346,7 +362,7 @@ function lanAddresses() {
 function readBody(req) {
   return new Promise(resolve => {
     let body = '';
-    req.on('data', d => { body += d; if (body.length > 1e5) req.destroy(); });
+    req.on('data', d => { body += d; if (body.length > 4e5) req.destroy(); }); // room for a small selfie
     req.on('end', () => { try { resolve(JSON.parse(body || '{}')); } catch { resolve({}); } });
   });
 }
@@ -404,7 +420,7 @@ const routes = {
   },
 
   'POST /api/join': async (req, res) => {
-    const { code, name } = await readBody(req);
+    const { code, name, photo } = await readBody(req);
     const g = G(String(code || '').toUpperCase());
     if (!g) return json(res, 404, { error: 'That game does not exist (anymore).' });
     let clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 20);
@@ -418,8 +434,22 @@ const routes = {
     }
     const pid = id(12);
     g.players[pid] = { id: pid, name: clean, card: newCard(), marks: [FREE], gifts: 0, falseClaims: 0, usedLines: [], blackout: false, pendingClaim: false, joinedAt: Date.now() };
+    const pic = cleanPhoto(photo);
+    if (pic) Object.assign(g.players[pid], { photo: pic, photoV: Date.now() });
     broadcast(g.code);
     json(res, 200, { playerId: pid });
+  },
+
+  // take (or retake) your selfie
+  'POST /api/photo': async (req, res) => {
+    const { code, playerId, photo } = await readBody(req);
+    const g = G(code); const p = P(g, playerId);
+    if (!p) return json(res, 404, { error: 'Not in game' });
+    const pic = cleanPhoto(photo);
+    if (!pic) return json(res, 400, { error: 'That picture didn’t work — try again!' });
+    Object.assign(p, { photo: pic, photoV: Date.now() });
+    broadcast(code);
+    json(res, 200, { ok: true });
   },
 
   'POST /api/mark': async (req, res) => {
@@ -645,6 +675,14 @@ const server = http.createServer(async (req, res) => {
       if (role === 'player') broadcastHostsOnly(code);
       req.on('close', () => { clients = clients.filter(x => x !== c); if (role === 'player') broadcastHostsOnly(code); });
       return;
+    }
+
+    if (p === '/photo') {
+      const pl = P(G(url.searchParams.get('code')), url.searchParams.get('id'));
+      const m = pl && pl.photo && pl.photo.match(/^data:(image\/\w+);base64,(.*)$/);
+      if (!m) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': m[1], 'Cache-Control': 'max-age=86400' });
+      return res.end(Buffer.from(m[2], 'base64'));
     }
 
     if (p === '/qr.svg') {

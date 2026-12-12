@@ -14,6 +14,13 @@
   .lead { text-align: center; font-size: 18px; opacity: .9; margin: 10px 0 24px; }
   #joinForm { display: grid; gap: 14px; padding: 20px; }
   #joinForm .btn { font-size: 22px; padding: 16px; }
+  .selfie { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.12); border: 2px dashed rgba(255,255,255,.5); border-radius: 14px; padding: 10px 14px; cursor: pointer; font-weight: 800; font-size: 17px; text-align: left; }
+  .selfie small { display: block; font-weight: 600; opacity: .8; font-size: 13px; }
+  #selfiePrev { font-size: 40px; line-height: 1; }
+  #selfiePrev .face { --s: 56px; }
+  .topbar .me { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  #meFace { cursor: pointer; display: inline-flex; }
+  #meName { overflow: hidden; text-overflow: ellipsis; }
   .err { color: #ffb4b4; font-weight: 800; text-align: center; min-height: 1.2em; }
 
   /* game */
@@ -128,6 +135,11 @@
   <div class="lead" id="joinLead">Type your name to get your board!</div>
   <form class="panel" id="joinForm">
     <input type="text" id="nameInput" placeholder="Your name" maxlength="20" autocomplete="off" autocapitalize="words">
+    <label class="selfie" id="selfieBtn">
+      <span id="selfiePrev">📸</span>
+      <span id="selfieTxt">Take a selfie <small>(optional — the elf might draw on it 😈)</small></span>
+      <input type="file" accept="image/*" capture="user" id="selfieInput" hidden>
+    </label>
     <button class="btn" type="submit">Get my board 🎄</button>
     <div class="err" id="joinErr"></div>
   </form>
@@ -141,7 +153,7 @@
       <div id="callBall"></div>
       <div class="lab" id="callLab"></div>
     </div>
-    <div class="me" id="meName"></div>
+    <div class="me"><label id="meFace" title="Tap to change your picture"><input type="file" accept="image/*" capture="user" id="retakeInput" hidden><span id="meFaceImg"></span></label><span id="meName"></span></div>
   </div>
   <div class="patline" id="patLine"></div>
   <div class="banner pause" id="pauseBanner"></div>
@@ -158,7 +170,7 @@
 <!-- naughty elf letter -->
 <div class="modal" id="elfModal">
   <div class="box">
-    <div class="elfhead">🧝</div>
+    <div class="elfhead"><span id="elfFace"></span>🧝</div>
     <h2>A letter from the Naughty Elf!</h2>
     <div class="letter" id="elfLetter"></div>
     <div class="sendbox">
@@ -210,11 +222,26 @@ async function start() {
   setTimeout(() => $('nameInput').focus(), 200);
 }
 
+let selfie = null;
+$('selfieInput').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    selfie = await shrinkPhoto(f);
+    $('selfiePrev').innerHTML = `<span class="face"><img src="${selfie}" alt=""></span>`;
+    $('selfieTxt').innerHTML = 'Looking good! <small>Tap to retake</small>';
+  } catch { toast('That picture didn’t work — try again!'); }
+};
+$('retakeInput').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { await api('/api/photo', { code: CODE, playerId, photo: await shrinkPhoto(f) }); toast('📸 New picture saved!'); }
+  catch (err) { toast(err.message); }
+  e.target.value = '';
+};
 $('joinForm').onsubmit = async e => {
   e.preventDefault();
   $('joinErr').textContent = '';
   try {
-    const r = await api('/api/join', { code: CODE, name: $('nameInput').value });
+    const r = await api('/api/join', { code: CODE, name: $('nameInput').value, photo: selfie });
     playerId = r.playerId; localStorage.setItem(KEY, playerId);
     connect();
   } catch (err) { $('joinErr').textContent = err.message; }
@@ -234,6 +261,8 @@ function render(s) {
   const me = s.me;
   $('gifts').textContent = `🎁 ${me.gifts}`;
   $('meName').textContent = me.name;
+  const faceKey = `${me.photoV}|${me.doodles.join(',')}`;
+  if ($('meFaceImg').dataset.k !== faceKey) { $('meFaceImg').dataset.k = faceKey; $('meFaceImg').innerHTML = faceHTML(me, { size: '34px' }); }
   $('patLine').innerHTML = `${miniPattern(s.pattern.cells)} Win with: ${s.pattern.emoji} ${esc(s.pattern.name)}`;
 
   // current call, top middle
@@ -370,6 +399,7 @@ function handleElf(s) {
     return;
   }
   if (elf && elf.holderIsMe && !elfBusy && ev) {
+    if (elfLetterFor !== ev.id) { $('elfFace').innerHTML = faceHTML(s.me, { size: '90px', drawNew: ev.doodle }); }
     if (elfLetterFor !== ev.id) { elfLetterFor = ev.id; $('elfLetter').innerHTML = elfLetter(ev, s.me.name); $('elfModal').querySelector('.box').scrollTop = 0; }
     $('elfTargets').innerHTML = elf.targets.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<button class="btn" data-id="${t.id}">${esc(t.name)}</button>`).join('') +
       `<button class="btn gold rand" data-id="random">🎲 Surprise me (random)</button>`;

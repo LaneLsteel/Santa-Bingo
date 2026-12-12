@@ -51,6 +51,11 @@ guests join by scanning a QR code with their phones.
   for 12 seconds, 2 surprise marks, 2 marks erased, losing their review, or a dare shown on the main screen.
   The 🎲 button wakes him up or sends him to someone random if he gets stuck; untick the box to catch the elf.
   The awards include "Elf's Favorite Victim".
+- **📸 Selfies:** when guests type their name they can tap **Take a selfie** (optional). Their picture shows next to
+  their name on the Gift Board, the join screen and their phone (tap it on the phone to retake). Every time the elf
+  attacks someone, the big screen shows their picture while the elf draws on it: devil horns, buck teeth, a mustache,
+  a unibrow, glasses, a clown nose and more. Doodles stay all night (up to 4 at a time). No selfie? The elf draws on
+  their initial instead.
 - **Quick-start tour:** the first time someone joins on their phone, a short tour spotlights each part of the screen
   with a pointing arrow (the ball, tapping to mark, the win pattern, SANTA BINGO, Review calls, gifts, the elf).
   They can **Skip** at any step. It only shows once per phone; **❓ How to play** at the bottom replays it.
