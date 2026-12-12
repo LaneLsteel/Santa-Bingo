@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Santa Bingo — Main Screen</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { overflow: hidden; }
+  .wrap { position: relative; z-index: 1; height: 100vh; display: grid; grid-template-rows: auto 1fr; gap: 1.2vh; padding: 1.5vh 1.5vw; }
+  header { display: flex; align-items: center; gap: 18px; }
+  header h1 { font-family: var(--title); margin: 0; font-size: 5.2vh; line-height: 1; text-shadow: 0 4px 0 rgba(0,0,0,.3); }
+  header .gname { font-size: 2.4vh; opacity: .85; font-weight: 800; }
+  header .spacer { flex: 1; }
+  header a.home { color: white; opacity: .6; font-weight: 800; text-decoration: none; font-size: 15px; }
+  .joinchip { display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; cursor: pointer; }
+  .joinchip img { width: 8vh; height: 8vh; border-radius: 8px; background: white; }
+  .joinchip .t { font-size: 1.7vh; line-height: 1.25; }
+  .joinchip .t b { font-size: 2.3vh; color: var(--gold); }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 1.5vw; min-height: 0; }
+  .left { display: grid; grid-template-rows: 1fr auto; gap: 1.2vh; min-height: 0; }
+  .right { display: grid; grid-template-rows: 1fr; gap: 1.2vh; min-height: 0; }
+
+  /* ball stage */
+  .stage { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .stage .track { position: absolute; left: 0; right: 0; bottom: 14%; height: 1.4vh; background: linear-gradient(90deg, transparent, rgba(245,197,66,.6), transparent); border-radius: 10px; }
+  #bigBall { font-size: min(40vh, 30vw); position: relative; z-index: 1; }
+  #bigLabel { font-family: var(--title); font-size: 9vh; line-height: 1; margin-top: 1vh; text-shadow: 0 5px 0 rgba(0,0,0,.35); min-height: 9vh; z-index: 1; }
+  #bigLabel.hidden { visibility: hidden; }
+  .rollIn { animation: rollIn calc(1.7s / var(--spd, 1)) cubic-bezier(.2,.75,.25,1) both; }
+  .rollOut { animation: rollOut calc(.55s / var(--spd, 1)) ease-in both; }
+  .land { animation: land .5s ease-out; }
+  @keyframes rollIn {
+    0% { transform: translateX(-130vw) rotate(-900deg); }
+    80% { transform: translateX(3vw) rotate(10deg); }
+    100% { transform: translateX(0) rotate(0); }
+  }
+  @keyframes rollOut { to { transform: translateX(130vw) rotate(720deg); } }
+  @keyframes land { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
+  .popLabel { animation: popLabel .5s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes popLabel { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .stage .count { position: absolute; top: 12px; left: 16px; opacity: .75; font-weight: 800; font-size: 2vh; }
+  .stage .paused { position: absolute; top: 12px; right: 16px; background: var(--red); padding: 6px 12px; border-radius: 10px; font-weight: 900; display: none; }
+
+  .controls { display: flex; gap: 12px; align-items: center; }
+  .auto { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  #autoBtn { font-size: 2.6vh; padding: 1.2vh 1.4vw; position: relative; overflow: hidden; min-width: 9vw; }
+  #autoBtn.on { background: var(--green); box-shadow: 0 5px 0 #063d20; }
+  #autoBtn .bar { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--gold); width: 0; }
+  .speeds { display: flex; gap: 4px; }
+  .speeds button { flex: 1; border: 0; border-radius: 8px; padding: 6px 0; font-weight: 900; font-size: 1.9vh; background: rgba(255,255,255,.12); color: white; }
+  .speeds button.sel { background: var(--gold); color: #4a2b00; }
+  #drawBtn { flex: 1; font-size: 5vh; padding: 1.6vh; border-radius: 22px; font-family: var(--title); letter-spacing: 3px; }
+  .recent { display: flex; gap: 8px; }
+  .recent .ball { font-size: 7vh; }
+  .side-btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .voicebox .vrow input[type=range] { width: 40%; height: auto; accent-color: var(--gold); }
+  .voicebox h3 { font-family: var(--title); font-size: 4vh; margin: 2.4vh 0 1.2vh; color: var(--gold); }
+  .side-btns .btn { white-space: nowrap; }
+
+  /* called board */
+  .board { padding: 1.2vh; display: grid; grid-template-columns: 5.5vh repeat(15, minmax(0, 1fr)); gap: .5vh; }
+  .board .L { font-family: var(--title); font-size: 4vh; display: grid; place-items: center; color: white; border-radius: 8px; background: var(--c); line-height: 1; }
+  .board .n { display: grid; place-items: center; border-radius: 50%; aspect-ratio: 1; font-weight: 900; font-size: 1.9vh; background: rgba(255,255,255,.07); color: rgba(255,255,255,.35); transition: all .3s; }
+  .board .n.on { background: var(--c); color: white; box-shadow: 0 0 10px var(--c); }
+  .board .n.latest { outline: 3px solid white; animation: land .6s 3; }
+
+  /* scoreboard */
+  .scores { padding: 1.2vh 1.2vw; overflow: auto; min-height: 0; }
+  .scores h2 { margin: 0 0 1vh; font-family: var(--title); font-size: 4vh; color: var(--gold); display: flex; align-items: baseline; gap: 12px; }
+  .scores h2 small { font-family: 'Nunito'; font-size: 2vh; color: white; opacity: .7; }
+  .plist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+  .p { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,.25); border-radius: 12px; padding: 8px 10px; font-weight: 800; font-size: 2.1vh; position: relative; }
+  .p .dot { width: 10px; height: 10px; border-radius: 50%; background: #666; flex: none; }
+  .p .dot.on { background: var(--good); box-shadow: 0 0 6px var(--good); }
+  .p .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p .gifts { color: var(--gold); white-space: nowrap; }
+  .p.out { opacity: .6; }
+  .p .kick { display: none; position: absolute; right: -6px; top: -6px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--red); color: white; font-weight: 900; line-height: 1; font-size: 14px; }
+  .p:hover .kick { display: block; }
+  /* lots of players: smaller tiles so 90+ names fit on the TV */
+  .plist.many { grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 5px; }
+  .plist.many .p { font-size: 1.55vh; padding: 4px 7px; gap: 5px; border-radius: 8px; }
+  .plist.many .p .dot { width: 7px; height: 7px; }
+  .plist.huge { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 3px 4px; }
+  .plist.huge .p { font-size: 1.25vh; padding: 2px 6px; }
+
+
+
+  /* review overlay */
+  .reviewbox { width: 88vw; padding: 3vh 2vw; text-align: center; }
+  .reviewbox h2, .peekbox h2 { font-family: var(--title); font-size: 6vh; margin: 0 0 2vh; line-height: 1; }
+  .reviewbox .board { gap: 1vh; grid-template-columns: 8vh repeat(15, minmax(0, 1fr)); margin-bottom: 2.5vh; }
+  .reviewbox .board .L { font-size: 6vh; }
+  .reviewbox .board .n { font-size: 3vh; }
+  .reviewbox .left { opacity: .8; font-weight: 800; font-size: 2.2vh; margin-bottom: 1.5vh; }
+
+  /* peek / prank overlay */
+  .peekbox { padding: 3vh 3vw; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1.5vh; }
+  #peekCard { width: min(62vh, 50vw); font-size: min(5.4vh, 4vw); }
+  #peekCard .head { font-size: 1.2em; }
+
+  #peekCard .cell.on { background: var(--red); color: white; border-color: var(--red-dark); }
+
+  .peekbox .hint { opacity: .85; font-weight: 800; font-size: 2.2vh; max-width: 50vw; }
+  .peekbox .btns { display: flex; gap: 10px; }
+  .noone { opacity: .7; padding: 10px; font-size: 2.2vh; }
+
+  /* join overlay */
+  .overlay { position: fixed; inset: 0; z-index: 40; background: rgba(3,20,14,.86); display: none; align-items: center; justify-content: center; backdrop-filter: blur(6px); }
+  .overlay.show { display: flex; }
+  .joinbox { text-align: center; padding: 3vh 4vw; display: flex; gap: 4vw; align-items: center; }
+  .joinbox img { width: min(55vh, 40vw); height: min(55vh, 40vw); background: white; border-radius: 20px; padding: 12px; }
+  .joinbox h2 { font-family: var(--title); font-size: 7vh; margin: 0 0 2vh; line-height: 1; }
+  .joinbox .url { font-size: 3vh; font-weight: 900; color: var(--gold); word-break: break-all; }
+  .joinbox .hint { opacity: .8; font-size: 2.2vh; margin: 1.6vh 0; max-width: 34vw; }
+  .joinbox select { font: inherit; padding: 6px; border-radius: 8px; }
+  .joined { margin: 2vh 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 36vw; max-height: 30vh; overflow-y: auto; }
+  .joined.many span { padding: 3px 8px; font-size: 1.5vh; }
+  .joincount { font-weight: 900; color: var(--gold); font-size: 2.6vh; margin-top: 1vh; }
+  .joined span { background: rgba(255,255,255,.14); padding: 6px 12px; border-radius: 99px; font-weight: 800; }
+
+  /* verification */
+  .verify { flex-direction: column; gap: 2vh; }
+  .verify h2 { font-family: var(--title); font-size: 7vh; margin: 0; text-align: center; line-height: 1; text-shadow: 0 5px 0 rgba(0,0,0,.4); }
+  .verify .vbody { display: flex; gap: 3vw; align-items: center; }
+  #vcard { width: min(64vh, 46vw); font-size: min(5.6vh, 4vw); }
+  #vcard .head { font-size: 1.2em; }
+  #vcard .cell { opacity: .35; border-width: 3px; }
+  #vcard .cell.free, #vcard .cell.ok, #vcard .cell.wrong, #vcard .cell.line { opacity: 1; }
+  #vcard .cell.marked { opacity: 1; background: white; border: 3px dashed var(--gold); }
+  #vcard .cell.checking { transform: scale(1.12); box-shadow: 0 0 0 5px white; z-index: 2; }
+  #vcard .cell.ok { background: var(--good); color: white; border: 3px solid #15803d; }
+  #vcard .cell.wrong { background: var(--bad); color: white; border: 3px solid #991b1b; animation: shake .5s 2; }
+  #vcard .cell.wrong::after { content: '\2716'; position: absolute; font-size: 1.6em; color: rgba(255,255,255,.55); }
+  #vcard .cell.line { box-shadow: 0 0 0 4px var(--gold), 0 0 26px var(--gold); background: var(--gold); color: #4a2b00; border-color: #a9811a; animation: land .5s; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-10px) rotate(-4deg); } 75% { transform: translateX(10px) rotate(4deg); } }
+  .vside { width: 34vw; display: flex; flex-direction: column; gap: 2vh; align-items: stretch; }
+  .roast { background: white; color: var(--red); font-weight: 900; font-size: 3.6vh; padding: 2.2vh 2vw; border-radius: 22px; position: relative; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.4); display: none; animation: popLabel .4s both; }
+  .roast::before { content: ''; position: absolute; left: -22px; top: 40%; border: 14px solid transparent; border-right: 14px solid white; }
+  .roast .emoji { font-size: 7vh; display: block; }
+  .verdict { display: none; text-align: center; font-weight: 900; font-size: 4.2vh; padding: 2.4vh 2vw; border-radius: 22px; animation: popLabel .5s both; line-height: 1.2; }
+  .verdict small { display: block; font-size: 2.3vh; opacity: .9; margin-top: 1vh; font-weight: 800; }
+  .verdict.good { background: var(--gold); color: #4a2b00; }
+  .verdict.black { background: linear-gradient(135deg, #111, #333); color: var(--gold); border: 3px solid var(--gold); }
+  .verdict.bad { background: var(--red); color: white; }
+  .vstatus { text-align: center; font-size: 2.6vh; font-weight: 800; opacity: .85; }
+  .vbtns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .yellask { display: none; background: white; color: var(--ink); border-radius: 22px; padding: 3vh 2vw; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.4); animation: popLabel .4s both; border: 5px solid var(--gold); }
+  .yellask .q { font-weight: 900; font-size: 3.6vh; line-height: 1.25; margin-bottom: 2.4vh; }
+  .yellask .q .big { font-size: 8vh; display: block; }
+  .yellask .btn { font-size: 2.6vh; }
+  .verify.asking .vside { width: min(70vw, 900px); }
+  .verify.asking .yellask .q { font-size: 5.5vh; }
+  .verify.asking .yellask .q .big { font-size: 13vh; }
+  .verify.asking .yellask .btn { font-size: 3.6vh; padding: 2vh 3vw; }
+  .patchip { font-weight: 900; font-size: 2.2vh; color: var(--gold); display: flex; align-items: center; gap: 8px; margin: .4vh 0; }
+  .patchip .mini { font-size: 2.2vh; }
+  .roundbox { padding: 3vh 3vw; text-align: center; width: min(1000px, 90vw); }
+  .roundbox h2 { font-family: var(--title); font-size: 6vh; margin: 0 0 2vh; line-height: 1; }
+  .pats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4vh; margin-bottom: 2vh; }
+  .pats button { border: 3px solid transparent; border-radius: 16px; background: rgba(255,255,255,.1); color: white; padding: 1.6vh; font-weight: 900; font-size: 2.3vh; display: flex; flex-direction: column; align-items: center; gap: 1vh; }
+  .pats button .mini { font-size: 4vh; }
+  .pats button.sel { border-color: var(--gold); background: rgba(245,197,66,.18); }
+  .roundbox label { display: inline-flex; gap: 10px; align-items: center; font-weight: 800; font-size: 2.2vh; margin-bottom: 2vh; cursor: pointer; }
+  .roundbox label input { width: 2.4vh; height: 2.4vh; }
+  .roundbox .btns { display: flex; gap: 12px; justify-content: center; }
+  .awardsbox { padding: 3vh 3vw; text-align: center; width: min(1100px, 92vw); max-height: 94vh; overflow: auto; }
+  .awardsbox h1 { font-family: var(--title); font-size: 8vh; margin: 0 0 2vh; line-height: 1; color: var(--gold); text-shadow: 0 5px 0 rgba(0,0,0,.35); }
+  .awards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2vh; margin-bottom: 2.4vh; }
+  .award { background: rgba(0,0,0,.3); border-radius: 18px; padding: 2vh 1.5vw; visibility: hidden; }
+  .award.show { visibility: visible; animation: popLabel .6s cubic-bezier(.2,1.6,.4,1) both; }
+  .award .ic { font-size: 7vh; line-height: 1; }
+  .award .t { font-family: var(--title); font-size: 4.2vh; color: var(--gold); line-height: 1.1; margin: .6vh 0; }
+  .award .w { font-weight: 900; font-size: 3.4vh; }
+  .award .d { opacity: .8; font-weight: 700; font-size: 2vh; margin-top: .6vh; }
+  .elfbox { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+  .elfbox label { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 2.2vh; cursor: pointer; white-space: nowrap; }
+  .elfbox input { width: 2.4vh; height: 2.4vh; accent-color: #2a9d4a; }
+  .elfstatus { font-size: 1.8vh; font-weight: 800; opacity: .85; max-width: 16vw; }
+  .elfrun { position: fixed; bottom: 2vh; left: -15vw; font-size: 12vh; z-index: 30; pointer-events: none; animation: elfrun 1.8s linear forwards; }
+  .elfrun span { display: inline-block; animation: elfhop .35s ease-in-out infinite alternate; }
+  .elfrun small { position: absolute; top: -3vh; left: 0; font-size: 2.4vh; font-weight: 900; background: white; color: var(--red); padding: 4px 10px; border-radius: 10px; white-space: nowrap; }
+  @keyframes elfrun { to { left: 110vw; } }
+  @keyframes elfhop { from { transform: translateY(0) rotate(-8deg); } to { transform: translateY(-2vh) rotate(8deg); } }
+  .voicebox { padding: 3vh 3vw; width: min(720px, 90vw); text-align: center; }
+  .voicebox h2 { font-family: var(--title); font-size: 6vh; margin: 0 0 2vh; line-height: 1; }
+  .voicebox .vrow { display: flex; gap: 10px; align-items: center; justify-content: center; margin-bottom: 1.6vh; font-weight: 800; font-size: 2.2vh; }
+  .voicebox .vrow input { width: 2.4vh; height: 2.4vh; }
+  .voicebox select { font: inherit; font-size: 2vh; padding: 8px; border-radius: 10px; max-width: 70%; }
+  .voicebox .vnote { opacity: .75; font-weight: 700; font-size: 1.8vh; margin-bottom: 1.6vh; }
+  .voicebox .vtip { background: rgba(245,197,66,.15); border: 2px solid var(--gold); border-radius: 14px; padding: 1.4vh 1.4vw; font-weight: 700; font-size: 1.9vh; margin-bottom: 2vh; line-height: 1.4; }
+  .peekhint { opacity: .75; font-weight: 800; font-size: 1.9vh; margin: -0.4vh 0 1vh; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="logo"></h1>
+    <div>
+      <div class="gname" id="gname"></div>
+      <div class="patchip" id="patChip"></div>
+      <a class="home" href="/">← all games</a>
+    </div>
+    <div class="spacer"></div>
+    <div class="panel elfbox">
+      <label><input type="checkbox" id="elfChk"> 🧝 Naughty Elf</label>
+      <div class="elfstatus" id="elfStatus">off</div>
+      <button class="btn ghost small" id="elfRandom" title="Send the elf to someone random" style="display:none">🎲</button>
+    </div>
+    <div class="panel joinchip" id="joinChip" title="Show the join QR code">
+      <img id="qrSmall" alt="QR">
+      <div class="t">Scan to join<br><b id="codeSmall"></b></div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="left">
+      <div class="panel stage" id="stage">
+        <div class="track"></div>
+        <div class="count" id="count"></div>
+        <div class="paused" id="pausedTag">⏸ Paused</div>
+        <div id="bigBall"></div>
+        <div id="bigLabel"></div>
+      </div>
+      <div class="controls">
+        <button class="btn" id="drawBtn">🎅 DRAW</button>
+        <div class="auto">
+          <button class="btn" id="autoBtn" title="Draw a ball automatically every 5 seconds">▶ AUTO<span class="bar" id="autoBar"></span></button>
+          <div class="speeds" id="speeds">
+            <button data-s="1">x1</button><button data-s="2">x2</button><button data-s="4">x4</button>
+          </div>
+        </div>
+        <div class="side-btns">
+          <button class="btn ghost small" id="undoBtn" title="Put the last ball back">↶ Undo</button>
+          <button class="btn ghost small" id="voiceBtn" title="Voice settings">🔊 Voice</button>
+          <button class="btn ghost small" id="musicBtn" title="Christmas music on/off">🎵 Music</button>
+          <button class="btn ghost small" id="roundBtn">New round</button>
+          <button class="btn ghost small" id="awardsBtn">🏆 Awards</button>
+        </div>
+      </div>
+    </div>
+    <div class="right">
+      <div class="panel scores">
+        <h2>🎁 Gift Board <small id="pcount"></small></h2>
+        <div class="plist" id="plist"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- join QR overlay -->
+<div class="overlay" id="joinOverlay">
+  <div class="panel joinbox">
+    <img id="qrBig" alt="Join QR code">
+    <div>
+      <h2>Scan to play<br>${santaLetters}</h2>
+      <div class="url" id="joinUrl"></div>
+      <div class="hint" id="joinHint">Point your phone camera at the code. You must be on the <b>same Wi-Fi</b> as this computer.</div>
+      <div class="hint" id="addrPick" style="display:none">Wrong address? Pick this computer's Wi-Fi address: <select id="addrSel"></select></div>
+      <div class="joincount" id="joinCount"></div>
+      <div class="joined" id="joinedList"></div>
+      <button class="btn gold" id="closeJoin">Let's play! 🎄</button>
+    </div>
+  </div>
+</div>
+
+<!-- review called numbers (2 per round) -->
+<div class="overlay" id="reviewOverlay">
+  <div class="panel reviewbox">
+    <h2 id="reviewTitle">📋 Every number called so far</h2>
+    <div class="board" id="board"></div>
+    <div class="left" id="reviewLeft">⏸ Game paused — check your boards and tap any number you missed!</div>
+    <button class="btn gold" id="closeReview">Everyone done? Back to the game ▶</button>
+  </div>
+</div>
+
+<!-- peek at a player's board (and sneak marks onto it) -->
+<div class="overlay" id="peekOverlay">
+  <div class="panel peekbox">
+    <h2 id="peekTitle"></h2>
+    <div class="card" id="peekCard"></div>
+    <div class="btns"><button class="btn gold" id="closePeek">Close (act natural)</button></div>
+  </div>
+</div>
+
+<!-- new round: pick the winning pattern -->
+<div class="overlay" id="roundOverlay">
+  <div class="panel roundbox">
+    <h2>🎄 New round — how do you win?</h2>
+    <div class="pats" id="pats"></div>
+    <label><input type="checkbox" id="keepGifts" checked> Keep everyone’s gift counts</label>
+    <div style="opacity:.75;font-weight:700;margin-bottom:2vh">Everyone gets a brand new board and all the balls go back in.</div>
+    <div class="btns">
+      <button class="btn ghost" id="roundCancel">Cancel</button>
+      <button class="btn gold" id="roundGo">Start the round! 🎅</button>
+    </div>
+  </div>
+</div>
+
+<!-- end-of-night awards -->
+<div class="overlay" id="awardsOverlay">
+  <div class="panel awardsbox">
+    <h1>🏆 The Santa Bingo Awards 🏆</h1>
+    <div class="awards" id="awards"></div>
+    <div class="btns" style="display:flex;gap:12px;justify-content:center">
+      <button class="btn ghost" id="awardsClose">Close</button>
+      <button class="btn gold" id="awardsAgain">Play the reveal again</button>
+    </div>
+  </div>
+</div>
+
+<!-- voice settings -->
+<div class="overlay" id="voiceOverlay">
+  <div class="panel voicebox">
+    <h2>🔊 Voice &amp; music</h2>
+    <label class="vrow"><input type="checkbox" id="voiceOnChk"> Read the balls out loud</label>
+    <div class="vrow"><select id="voiceSel"></select> <button class="btn green small" id="voiceTest">▶ Test</button></div>
+    <div class="vnote">⭐ = natural, human-sounding voice. The best one is picked for you automatically.</div>
+    <div class="vtip" id="voiceTip">🎙️ This browser only has robotic voices. For a much more human voice, open this main screen in
+      <b>Microsoft Edge</b> (it has free “Natural” voices like Guy, Andrew and Aria). The Start Santa Bingo file opens Edge for you.</div>
+    <h3>🎵 Christmas music</h3>
+    <label class="vrow"><input type="checkbox" id="musicOnChk"> Play music in the background</label>
+    <div class="vrow">🔈 <input type="range" id="musicVol" min="0" max="1" step="0.05"> 🔊</div>
+    <div class="vnote" id="musicNow">It gets quiet by itself while the caller is talking and during SANTA BINGO checks.</div>
+    <button class="btn gold" id="voiceClose">Done</button>
+  </div>
+</div>
+
+<!-- verification overlay -->
+<div class="overlay verify" id="verify">
+  <h2 id="vtitle"></h2>
+  <div class="vbody">
+    <div class="card" id="vcard"></div>
+    <div class="vside">
+      <div class="vstatus" id="vstatus"></div>
+      <div class="yellask" id="yellAsk">
+        <div class="q"><span class="big">📣</span>Did <span id="yellName"></span> actually YELL<br>“SANTA BINGO!” out loud?</div>
+        <div class="vbtns">
+          <button class="btn green" id="yellYes">YES — check the board!</button>
+          <button class="btn" id="yellNo">NOPE — they didn’t!</button>
+        </div>
+      </div>
+      <div class="roast" id="roast"></div>
+      <div class="verdict" id="verdict"></div>
+      <div class="vbtns">
+        <button class="btn ghost small" id="skipBtn">Skip ahead ⏩</button>
+        <button class="btn green" id="continueBtn" style="display:none">Continue game ▶</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/common.js"></script>
+<script src="/music.js"></script>
+<script>
+const CODE = location.pathname.split('/').pop().toUpperCase();
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const EXTRA_ROASTS = ['AGAIN?! Get your eyes checked!', 'Wow. Just wow.', 'The elves are laughing at you.', 'Somebody take away their eggnog.'];
+makeSnow(30);
+$('logo').innerHTML = santaLettersHTML() + ' <span style="color:white">Bingo</span>';
+document.querySelector('#joinOverlay h2').innerHTML = 'Scan to play<br>' + santaLettersHTML() + ' Bingo';
+
+let state = null, shownCurrent = undefined, joinUrl = '', joinOpenedOnce = false;
+
+// ---------- join address / QR ----------
+async function setupJoin() {
+  const info = await (await fetch('/api/info')).json();
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  let base;
+  if (local && info.addresses.length) {
+    const saved = localStorage.getItem('santaBingoAddr');
+    const pick = info.addresses.find(a => a.ip === saved) || info.addresses[0];
+    base = `http://${pick.ip}:${info.port}`;
+    if (info.addresses.length > 1) {
+      $('addrPick').style.display = 'block';
+      $('addrSel').innerHTML = info.addresses.map(a => `<option value="${a.ip}" ${a.ip === pick.ip ? 'selected' : ''}>${a.ip} (${esc(a.name)})</option>`).join('');
+      $('addrSel').onchange = () => { localStorage.setItem('santaBingoAddr', $('addrSel').value); setupJoin(); };
+    }
+  } else {
+    base = location.origin;
+    // online (not on this computer's Wi-Fi): any phone with internet can join
+    if (!local) $('joinHint').innerHTML = 'Point your phone camera at the code, or type the address above into your phone’s browser. Works on Wi-Fi <b>or</b> cell data!';
+  }
+  joinUrl = `${base}/play/${CODE}`;
+  const qr = '/qr.svg?text=' + encodeURIComponent(joinUrl);
+  $('qrSmall').src = qr; $('qrBig').src = qr;
+  $('joinUrl').textContent = joinUrl.replace(/^http:\/\//, '');
+  $('codeSmall').textContent = 'Code ' + CODE;
+}
+setupJoin();
+$('joinChip').onclick = () => $('joinOverlay').classList.add('show');
+$('closeJoin').onclick = () => { Sound.unlock(); $('joinOverlay').classList.remove('show'); };
+
+// ---------- called-numbers board ----------
+function buildBoard() {
+  let h = '';
+  for (let c = 0; c < 5; c++) {
+    h += `<div class="L c${c}">${LETTERS[c]}</div>`;
+    for (let i = 1; i <= 15; i++) { const n = c * 15 + i; h += `<div class="n c${c}" id="n${n}">${n}</div>`; }
+  }
+  $('board').innerHTML = h;
+}
+buildBoard();
+
+// ---------- render ----------
+function render(s) {
+  if (s.gone) { auto = false; document.body.innerHTML = '<h1 style="text-align:center;margin-top:30vh;padding:0 5vw">This game isn’t there anymore.<br><small style="font-size:.55em;opacity:.8">It was deleted, or the online server went to sleep and reset.</small><br><a href="/" style="color:gold">Start a new game</a></h1>'; return; }
+  const prev = state; state = s;
+  $('gname').textContent = s.name + (s.round > 1 ? ` · Round ${s.round}` : '');
+  renderElf(s);
+  $('patChip').innerHTML = `${miniPattern(s.pattern.cells)} Win: ${s.pattern.emoji} ${esc(s.pattern.name)}`;
+  document.title = `${s.name} — Santa Bingo`;
+  $('count').textContent = `${s.drawn.length} / 75 drawn`;
+  const drawnSet = new Set(s.drawn);
+  for (let n = 1; n <= 75; n++) {
+    const el = $('n' + n);
+    el.classList.toggle('on', drawnSet.has(n));
+    el.classList.toggle('latest', n === s.current);
+  }
+
+  // the big ball
+  if (shownCurrent === undefined) { showBall(s.current, false); }
+  else if (s.current !== shownCurrent) { showBall(s.current, prev && s.drawn.length > prev.drawn.length); }
+
+  // players
+  $('pcount').textContent = `${s.players.length} player${s.players.length === 1 ? '' : 's'}`;
+  $('plist').innerHTML = s.players.length ? s.players.map(p => `
+    <div class="p ${p.blackout ? 'out' : ''}" onclick="peek('${p.id}')">
+      <span class="dot ${p.online ? 'on' : ''}" title="${p.online ? 'connected' : 'not connected'}"></span>
+      <span class="nm">${esc(p.name)}</span>
+      ${p.forfeits ? `<span title="didn't yell it">🤐${p.forfeits > 1 ? '×' + p.forfeits : ''}</span>` : ''}
+      ${p.falseClaims ? `<span title="false bingos">🤡${p.falseClaims > 1 ? '×' + p.falseClaims : ''}</span>` : ''}
+      ${p.blackout ? '<span title="blacked out — no more gifts">⭐ OUT</span>' : ''}
+      <span class="gifts">🎁 ${p.gifts}</span>
+      <button class="kick" title="Remove player" onclick="event.stopPropagation(); kick('${p.id}')">×</button>
+    </div>`).join('') : '<div class="noone">Nobody yet — show the QR code! 📱</div>';
+  // newest first on the join screen, so you can see people arriving
+  $('joinedList').innerHTML = s.players.slice().sort((a, b) => (b.joinedAt || 0) - (a.joinedAt || 0)).map(p => `<span>${p.online ? '🟢' : '⚪'} ${esc(p.name)}</span>`).join('');
+  $('joinedList').classList.toggle('many', s.players.length > 24);
+  $('joinCount').textContent = s.players.length ? `${s.players.length} joined · ${s.players.filter(p => p.online).length} online` : '';
+  $('plist').classList.toggle('many', s.players.length > 24);
+  $('plist').classList.toggle('huge', s.players.length > 60);
+
+  // auto-open the QR screen before the first ball
+  if (!joinOpenedOnce) { joinOpenedOnce = true; if (!s.drawn.length) $('joinOverlay').classList.add('show'); }
+
+  const paused = !!s.claim || !!s.review;
+  // a player asked for a review: big board of every called number
+  if (s.review && !s.claim) {
+    if (!$('reviewOverlay').classList.contains('show') && !reviewWaiting) {
+      reviewWaiting = true;
+      settle().then(() => {
+        reviewWaiting = false;
+        if (!state.review || state.claim) return;
+        closePeek(); $('joinOverlay').classList.remove('show');
+        $('reviewOverlay').classList.add('show');
+        Sound.unlock(); Sound.ding();
+      });
+    }
+    $('reviewTitle').innerHTML = `📋 ${esc(s.review.name)} asked for a review!`;
+    reviewUntil = s.review.until || 0;
+  } else $('reviewOverlay').classList.remove('show');
+  $('pausedTag').style.display = paused ? 'block' : 'none';
+  updateDrawBtn();
+  $('undoBtn').disabled = paused || !s.drawn.length;
+  if (peekId) renderPeek();
+  $('drawBtn').textContent = s.drawn.length >= 75 ? 'All balls drawn!' : '🎅 DRAW';
+
+  // verification
+  if (s.claim) runVerify(s.claim, s.queued);
+  else if (verifyId) { verifyId = null; $('verify').classList.remove('show'); }
+  else $('verify').classList.remove('show');
+}
+
+let rolling = false;
+// wait until the ball has landed and the caller has finished talking
+async function settle() { while (rolling || Voice.busy) await sleep(100); }
+function updateDrawBtn() {
+  if (!state) return;
+  $('drawBtn').disabled = !!state.claim || !!state.review || state.drawn.length >= 75 || rolling || Voice.busy;
+}
+Voice.onIdle = updateDrawBtn;
+async function showBall(n, animate) {
+  shownCurrent = n;
+  const ball = $('bigBall'), lab = $('bigLabel');
+  if (!animate) {
+    ball.innerHTML = ballHTML(n); lab.textContent = n ? labelOf(n) : 'Press DRAW to start!';
+    lab.classList.remove('hidden');
+    return;
+  }
+  rolling = true; $('drawBtn').disabled = true;
+  if (ball.firstChild) {
+    ball.firstChild.classList.add('rollOut');
+    await sleep(450 / speed);
+  }
+  lab.classList.add('hidden'); lab.classList.remove('popLabel');
+  ball.innerHTML = ballHTML(n, 'rollIn');
+  Sound.roll();
+  await sleep(1700 / speed);
+  ball.firstChild.classList.remove('rollIn'); ball.firstChild.classList.add('land');
+  lab.textContent = labelOf(n);
+  lab.classList.remove('hidden'); lab.classList.add('popLabel');
+  Sound.ding();
+  await Voice.ball(n, speed); // nothing else happens until the call is fully spoken
+  rolling = false;
+  updateDrawBtn();
+}
+
+// ---------- verification animation ----------
+let verifyId = null, skip = false;
+function cellEl(i) { return $('vcard').children[5 + i]; }
+async function runVerify(c, queued) {
+  $('continueBtn').textContent = queued ? `Next SANTA BINGO (${queued} waiting) ▶` : 'Continue game ▶';
+  const stage = c.yelled === null ? 'ask' : c.yelled === false ? 'forfeit' : 'check';
+  const stageId = c.claimId + ':' + stage;
+  if (verifyId === stageId) return;
+  const cameFromAsk = verifyId === c.claimId + ':ask';
+  verifyId = stageId; skip = false;
+  const myId = stageId;
+  if (!c.revealed) { await settle(); if (verifyId !== myId) return; } // let the caller finish first
+  $('joinOverlay').classList.remove('show');
+  closePeek(); $('reviewOverlay').classList.remove('show');
+  $('verify').classList.add('show');
+  $('vtitle').innerHTML = stage === 'ask' ? `⏸ ${esc(c.name)} hit ${santaLettersHTML()} Bingo!` : `🎅 ${esc(c.name)} yelled ${santaLettersHTML()} Bingo!`;
+  $('vcard').innerHTML = [...LETTERS].map((l, i) => `<div class="head c${i}">${l}</div>`).join('') +
+    c.card.map((n, i) => n === 0 ? `<div class="cell free">⭐<br>FREE</div>` : `<div class="cell ${c.marks.includes(i) ? 'marked' : ''}">${n}</div>`).join('');
+  $('roast').style.display = 'none'; $('verdict').style.display = 'none';
+  $('continueBtn').style.display = 'none'; $('skipBtn').style.display = c.revealed ? 'none' : 'inline-block';
+  $('yellAsk').style.display = 'none'; $('vstatus').textContent = '';
+  $('vcard').style.display = stage === 'ask' ? 'none' : '';
+  $('verify').classList.toggle('asking', stage === 'ask');
+  if (stage === 'ask') {
+    $('vtitle').innerHTML = `📣 ${esc(c.name)} hit ${santaLettersHTML()} Bingo!`;
+    $('yellName').textContent = c.name;
+    $('yellAsk').style.display = 'block';
+    $('skipBtn').style.display = 'none';
+    if (!c.revealed) { Sound.unlock(); Sound.ding(); Voice.say(`${c.name} hit Santa Bingo! Did they yell it?`); }
+    return;
+  }
+  if (stage === 'forfeit') {
+    $('vtitle').innerHTML = `🤐 ${esc(c.name)} didn’t yell it!`;
+    $('skipBtn').style.display = 'none';
+    const v = $('verdict');
+    v.className = 'verdict bad';
+    v.innerHTML = `🤐 NO YELL, NO GIFT!<br>Sorry, ${esc(c.name)}!<small>You have to YELL “SANTA BINGO!” — no gift and no steal this time. Keep playing!</small>`;
+    v.style.display = 'block';
+    $('continueBtn').style.display = 'inline-block';
+    if (cameFromAsk) Sound.sad();
+    return;
+  }
+  const alive = () => verifyId === myId;
+  const wait = async ms => { const end = Date.now() + ms; while (!skip && Date.now() < end) await sleep(50); };
+
+  if (!c.revealed) {
+    Sound.unlock();
+    $('vstatus').textContent = c.sequence.length ? 'Let’s check every space they marked…' : 'They didn’t mark a single space?!';
+    await wait(700);
+    let wrongs = 0;
+    for (const st of c.sequence) {
+      if (!alive()) return;
+      const el = cellEl(st.idx);
+      $('vstatus').textContent = `Checking ${st.label}…`;
+      el.classList.add('checking');
+      await wait(170);
+      el.classList.remove('checking', 'marked');
+      el.classList.add(st.ok ? 'ok' : 'wrong');
+      if (!skip) st.ok ? Sound.good() : Sound.bad();
+      if (!st.ok) {
+        const extras = c.extraRoasts && c.extraRoasts.length ? c.extraRoasts : EXTRA_ROASTS;
+        const msg = wrongs === 0 ? c.roast : extras[(wrongs - 1) % extras.length];
+        wrongs++;
+        $('roast').innerHTML = `<span class="emoji">🤦</span>${st.label} was never called!<br>${esc(msg)}`;
+        $('roast').style.display = 'block';
+        $('roast').style.animation = 'none'; void $('roast').offsetWidth; $('roast').style.animation = '';
+        await Promise.all([wait(900), skip ? null : Voice.say(`${st.label} was never called! ${msg}`, 1.25)]);
+      } else await wait(110);
+    }
+    if (!alive()) return;
+  } else {
+    c.sequence.forEach(st => { const el = cellEl(st.idx); el.classList.remove('marked'); el.classList.add(st.ok ? 'ok' : 'wrong'); });
+    if (c.wrong) { $('roast').innerHTML = `<span class="emoji">🤦</span>${esc(c.roast)}`; $('roast').style.display = 'block'; }
+  }
+
+  // light up the winning line(s)
+  for (const li of c.newLines) {
+    for (const i of state.lines[li]) { if (!alive()) return; cellEl(i).classList.add('line'); if (!c.revealed && !skip) { Sound.tone(660 + i * 20, 0.12, 'sine', 0.12); await sleep(60); } }
+  }
+  if (!c.revealed) await wait(400);
+  if (!alive()) return;
+
+  const v = $('verdict');
+  const lines = c.newLineNames.join(' + ');
+  if (c.verdict === 'blackout') {
+    v.className = 'verdict black';
+    v.innerHTML = `⭐ BLACKOUT! ⭐<br>${esc(c.name)}, pick your gift!<small>Your board is full — no more gift exchanges for you after this one.</small>`;
+  } else if (c.verdict === 'bingo') {
+    v.className = 'verdict good';
+    v.innerHTML = `🎁 IT'S A REAL SANTA BINGO!<br>${esc(c.name)}, go pick a gift!<small>${esc(lines)}${c.wrong ? ` — even with ${c.wrong} wrong space${c.wrong > 1 ? 's' : ''} 👀` : ''}</small>`;
+  } else {
+    v.className = 'verdict bad';
+    v.innerHTML = c.wrong
+      ? `🚫 FALSE SANTA BINGO!<br>No gift for you, ${esc(c.name)}!<small>${c.wrong} space${c.wrong > 1 ? 's were' : ' was'} never called.</small>`
+      : `🚫 NOT A BINGO YET!<br>Nice try, ${esc(c.name)}!<small>Everything you marked was called — you just don’t have the winning pattern (${esc(state.pattern.name)}) yet.</small>`;
+  }
+  v.style.display = 'block';
+  $('vstatus').textContent = '';
+  $('skipBtn').style.display = 'none';
+  $('continueBtn').style.display = 'inline-block';
+  if (!c.revealed) {
+    if (c.verdict === 'false') { Sound.sad(); Voice.say(c.wrong ? `False Santa Bingo! No gift for you, ${c.name}!` : `Not a bingo yet. Nice try, ${c.name}!`); }
+    else { Sound.fanfare(); confetti(); Voice.say(c.verdict === 'blackout' ? `Blackout! ${c.name}, pick your last gift!` : `Ho ho ho! It's a real Santa Bingo! ${c.name}, go pick a gift!`); }
+    api('/api/host/revealed', { code: CODE, claimId: c.claimId }).catch(() => {});
+  }
+}
+$('skipBtn').onclick = () => { skip = true; };
+async function decideYell(yelled) {
+  if (!state || !state.claim) return;
+  $('yellAsk').style.display = 'none';
+  try { await api('/api/host/yelled', { code: CODE, claimId: state.claim.claimId, yelled }); }
+  catch (e) { toast(e.message); }
+}
+$('yellYes').onclick = () => decideYell(true);
+$('yellNo').onclick = () => decideYell(false);
+$('continueBtn').onclick = () => api('/api/host/continue', { code: CODE });
+
+// ---------- auto roll ----------
+const AUTO_MS = 5000;
+let auto = false, speed = Number(localStorage.getItem('santaBingoSpeed')) || 1, lastDrawAt = 0, autoBusy = false;
+function setSpeed(x) {
+  speed = x; localStorage.setItem('santaBingoSpeed', x);
+  document.documentElement.style.setProperty('--spd', x);
+  document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('sel', +b.dataset.s === x));
+  $('autoBtn').title = `Draw a ball automatically every ${AUTO_MS / 1000 / x} seconds`;
+}
+document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => setSpeed(+b.dataset.s));
+setSpeed(speed);
+function setAuto(on) {
+  auto = on; lastDrawAt = Date.now();
+  $('autoBtn').classList.toggle('on', on);
+  $('autoBtn').firstChild.textContent = on ? '⏸ AUTO' : '▶ AUTO';
+  if (!on) $('autoBar').style.width = '0';
+}
+$('autoBtn').onclick = () => { Sound.unlock(); setAuto(!auto); };
+function autoPaused() {
+  return !state || !!state.claim || !!state.review || document.querySelector('.overlay.show');
+}
+setInterval(async () => {
+  if (!auto) return;
+  if (state && state.drawn.length >= 75) { setAuto(false); return; }
+  if (autoPaused()) { lastDrawAt = Date.now(); $('autoBar').style.width = '0'; return; } // wait a full gap after a bingo check
+  const gap = AUTO_MS / speed, t = Date.now() - lastDrawAt;
+  if (rolling || autoBusy || Voice.busy || Date.now() - Voice.idleAt < 300) { $('autoBar').style.width = Math.min(100, (t / gap) * 100) + '%'; return; }
+  $('autoBar').style.width = Math.min(100, (t / gap) * 100) + '%';
+  if (t >= gap) {
+    autoBusy = true; lastDrawAt = Date.now();
+    try { await api('/api/host/draw', { code: CODE }); } catch (e) { toast(e.message); }
+    autoBusy = false;
+  }
+}, 100);
+
+// ---------- end-of-night awards ----------
+function winners(key) {
+  const ps = state.players;
+  const max = Math.max(0, ...ps.map(p => p[key] || 0));
+  return { max, names: max > 0 ? ps.filter(p => (p[key] || 0) === max).map(p => p.name) : [] };
+}
+const joinNames = n => n.length <= 1 ? (n[0] || '') : n.slice(0, -1).join(', ') + ' & ' + n[n.length - 1];
+function buildAwards() {
+  const list = [];
+  const g = winners('gifts');
+  list.push({ ic: '🎁', t: 'Gift Grabber', w: g.names, d: g.max ? `${g.max} real Santa Bingo${g.max > 1 ? 's' : ''}` : '', none: 'Nobody won a gift?!' });
+  const f = winners('falseClaims');
+  list.push({ ic: '🤡', t: 'Can’t Read', w: f.names, d: f.max ? `${f.max} false bingo${f.max > 1 ? 's' : ''}` : '', none: 'Nobody — everyone can read!' });
+  const y = winners('forfeits');
+  list.push({ ic: '🤐', t: 'Silent Night', w: y.names, d: y.max ? `forgot to yell ${y.max} time${y.max > 1 ? 's' : ''}` : '', none: 'Everyone yelled loud and proud!' });
+  const pr = winners('pranked');
+  list.push({ ic: '😈', t: 'Most Pranked', w: pr.names, d: pr.max ? `SECRET REVEALED: the game master snuck ${pr.max} fake mark${pr.max > 1 ? 's' : ''} onto their board!` : '', none: 'Nobody got pranked… this time.' });
+  const el = winners('elfHits');
+  if (el.max) list.push({ ic: '🧝', t: 'Elf’s Favorite Victim', w: el.names, d: `visited by the Naughty Elf ${el.max} time${el.max > 1 ? 's' : ''}` });
+  const out = state.players.filter(p => p.blackout).map(p => p.name);
+  if (out.length) list.push({ ic: '⭐', t: 'Blackout Club', w: out, d: 'filled the whole board' });
+  return list;
+}
+let awardsRun = 0;
+async function showAwards() {
+  const run = ++awardsRun;
+  const list = buildAwards();
+  $('awards').innerHTML = list.map(a => `<div class="award"><div class="ic">${a.ic}</div><div class="t">${a.t}</div>
+    <div class="w">${a.w.length ? esc(joinNames(a.w)) : esc(a.none)}</div>${a.d ? `<div class="d">${esc(a.d)}</div>` : ''}</div>`).join('');
+  $('awardsOverlay').classList.add('show');
+  Sound.unlock();
+  Voice.say('Ladies and gentlemen... the Santa Bingo awards!');
+  const els = [...$('awards').children];
+  for (let i = 0; i < els.length; i++) {
+    await Voice.whenIdle();
+    await sleep(900);
+    if (run !== awardsRun || !$('awardsOverlay').classList.contains('show')) return;
+    Sound.roll();
+    await sleep(1300);
+    els[i].classList.add('show');
+    Sound.fanfare();
+    const a = list[i];
+    Voice.say(`${a.t}... ${a.w.length ? joinNames(a.w) : a.none}`);
+  }
+  confetti(220);
+}
+$('awardsBtn').onclick = () => showAwards();
+$('awardsAgain').onclick = () => showAwards();
+$('awardsClose').onclick = () => { awardsRun++; $('awardsOverlay').classList.remove('show'); };
+
+// review countdown (the server closes it after 15 seconds)
+let reviewUntil = 0, reviewWaiting = false;
+setInterval(() => {
+  if (!$('reviewOverlay').classList.contains('show') || !reviewUntil) return;
+  const left = Math.max(0, Math.ceil((reviewUntil - Date.now()) / 1000));
+  $('reviewLeft').textContent = `⏸ Game paused — tap any number you missed! Closing in ${left}s…`;
+}, 250);
+
+// ---------- naughty elf ----------
+let lastElfEvent, elfLine = Promise.resolve();
+function renderElf(s) {
+  $('elfChk').checked = !!s.elf;
+  $('elfRandom').style.display = s.elf ? 'inline-block' : 'none';
+  $('elfStatus').textContent = !s.elf ? 'off' : s.elf.holderName ? `is with ${s.elf.holderName}` : 'looking for a victim…';
+  const ev = s.elf && s.elf.event;
+  if (ev && lastElfEvent !== undefined && ev.id !== lastElfEvent) {
+    elfLine = elfLine.then(async () => {
+      await settle();
+      const run = document.createElement('div');
+      run.className = 'elfrun';
+      run.innerHTML = `<small>off to ${esc(ev.toName)}’s board!</small><span>🧝</span>`;
+      document.body.appendChild(run);
+      setTimeout(() => run.remove(), 2000);
+      await Voice.say(ev.fromName ? `Uh oh! ${ev.fromName} sent the naughty elf to ${ev.toName}!` : `Uh oh! The naughty elf is sneaking onto ${ev.toName}'s board!`, 2);
+    });
+  }
+  lastElfEvent = ev ? ev.id : null;
+}
+$('elfChk').onchange = async () => {
+  Sound.unlock();
+  try { await api('/api/host/elf', { code: CODE, on: $('elfChk').checked }); }
+  catch (e) { toast(e.message); $('elfChk').checked = false; }
+};
+$('elfRandom').onclick = async () => { try { await api('/api/host/elf/random', { code: CODE }); } catch (e) { toast(e.message); } };
+
+// ---------- voice ----------
+function showVoice() { $('voiceBtn').textContent = Voice.on ? '🔊 Voice on' : '🔇 Voice off'; }
+function fillVoices() {
+  const vs = Voice.list();
+  if (!Voice.voice) Voice.pick();
+  $('voiceSel').innerHTML = vs.length ? vs.map(v => `<option value="${esc(v.name)}" ${Voice.voice && v.name === Voice.voice.name ? 'selected' : ''}>${Voice.isNatural(v) ? '⭐ ' : ''}${esc(v.name.replace(/^Microsoft /, ''))}</option>`).join('')
+    : '<option>No voices found</option>';
+  const hasNatural = vs.some(v => /natural/i.test(v.name));
+  $('voiceTip').style.display = hasNatural ? 'none' : 'block';
+  $('voiceOnChk').checked = Voice.on;
+}
+$('voiceBtn').onclick = () => { fillVoices(); $('voiceOverlay').classList.add('show'); };
+$('voiceSel').onchange = () => { Voice.choose($('voiceSel').value); Voice.say('S... 12! Ho ho ho!'); };
+$('voiceTest').onclick = () => { const was = Voice.on; Voice.on = true; Voice.say('Ho ho ho! Next up... A... 20!'); Voice.on = was; };
+$('voiceOnChk').onchange = () => { Voice.on = $('voiceOnChk').checked; localStorage.setItem('santaBingoVoice', Voice.on ? 'on' : 'off'); showVoice(); };
+$('voiceClose').onclick = () => $('voiceOverlay').classList.remove('show');
+if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', () => { if ($('voiceOverlay').classList.contains('show')) fillVoices(); });
+showVoice();
+
+// ---------- background music ----------
+Music.duckWhen = () => Voice.busy || !!(state && (state.claim || state.review)) || $('awardsOverlay').classList.contains('show');
+function showMusic() {
+  $('musicBtn').textContent = Music.on ? '🎵 Music on' : '🔇 Music off';
+  $('musicOnChk').checked = Music.on; $('musicVol').value = Music.vol;
+}
+$('musicBtn').onclick = () => { Sound.unlock(); Music.setOn(!Music.on); showMusic(); toast(Music.on ? '🎵 Christmas music on' : 'Music off'); };
+$('musicOnChk').onchange = () => { Sound.unlock(); Music.setOn($('musicOnChk').checked); showMusic(); };
+$('musicVol').oninput = () => Music.setVol(+$('musicVol').value);
+setInterval(() => { if ($('voiceOverlay').classList.contains('show')) $('musicNow').textContent = Music.songName ? `Now playing: ${Music.songName} 🎶` : 'Click anywhere on this screen to start the music.'; }, 500);
+// browsers only allow sound after a click, so any click on the main screen starts the music
+document.addEventListener('click', () => Sound.unlock(), true);
+showMusic();
+
+// ---------- controls ----------
+async function draw() {
+  Sound.unlock();
+  if ($('drawBtn').disabled || rolling || Voice.busy) return;
+  $('drawBtn').disabled = true;
+  try { await api('/api/host/draw', { code: CODE }); } catch (e) { toast(e.message); $('drawBtn').disabled = false; }
+}
+$('drawBtn').onclick = draw;
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && !$('verify').classList.contains('show') && !document.querySelector('.overlay.show')) { e.preventDefault(); draw(); }
+});
+$('undoBtn').onclick = async () => {
+  if (!state || !state.current) return;
+  if (confirm(`Put ${labelOf(state.current)} back in the bag?`)) { shownCurrent = undefined; await api('/api/host/undo', { code: CODE }); }
+};
+let pickedPattern = 'line';
+$('roundBtn').onclick = () => {
+  pickedPattern = state.pattern.key;
+  $('pats').innerHTML = state.patterns.map(pt => `<button data-k="${pt.key}" class="${pt.key === pickedPattern ? 'sel' : ''}">${miniPattern(pt.cells)}${pt.emoji} ${esc(pt.name)}</button>`).join('');
+  $('pats').querySelectorAll('button').forEach(b => b.onclick = () => {
+    pickedPattern = b.dataset.k;
+    $('pats').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b));
+  });
+  $('roundOverlay').classList.add('show');
+};
+$('roundCancel').onclick = () => $('roundOverlay').classList.remove('show');
+$('roundGo').onclick = async () => {
+  $('roundOverlay').classList.remove('show');
+  shownCurrent = undefined;
+  await api('/api/host/newround', { code: CODE, keepGifts: $('keepGifts').checked, pattern: pickedPattern });
+  const pt = state.patterns.find(p => p.key === pickedPattern);
+  Voice.say(`New round! This time, win with ${pt ? pt.name : 'any line'}!`);
+};
+// ---------- review calls ----------
+$('closeReview').onclick = () => api('/api/host/endreview', { code: CODE });
+
+// ---------- peek at a board / sneak marks ----------
+let peekId = null; const sneaky = new Set();
+function peek(pid) { peekId = pid; renderPeek(true); $('peekOverlay').classList.add('show'); }
+function renderPeek(rebuild) {
+  const p = state && state.players.find(x => x.id === peekId);
+  if (!p) { closePeek(); return; }
+  $('peekTitle').textContent = `${p.name}'s board`;
+  const box = $('peekCard');
+  if (rebuild || box.dataset.pid !== p.id || box.dataset.card !== p.card.join()) {
+    box.dataset.pid = p.id; box.dataset.card = p.card.join();
+    box.innerHTML = [...LETTERS].map((l, i) => `<div class="head c${i}">${l}</div>`).join('') +
+      p.card.map((n, i) => n === 0 ? `<div class="cell free">⭐<br>FREE</div>` : `<div class="cell" data-i="${i}">${n}</div>`).join('');
+  }
+  const marks = new Set(p.marks);
+  box.querySelectorAll('.cell[data-i]').forEach(el => {
+    const i = +el.dataset.i;
+    el.classList.toggle('on', marks.has(i));
+    el.classList.toggle('sneaky', marks.has(i) && sneaky.has(p.id + ':' + i));
+  });
+}
+function closePeek() { peekId = null; $('peekOverlay').classList.remove('show'); }
+$('closePeek').onclick = closePeek;
+$('peekCard').addEventListener('click', async e => {
+  const el = e.target.closest('.cell[data-i]');
+  if (!el || !peekId) return;
+  const key = peekId + ':' + el.dataset.i;
+  if (!el.classList.contains('on')) sneaky.add(key); else sneaky.delete(key);
+  el.classList.toggle('on');
+  try { await api('/api/host/mark', { code: CODE, playerId: peekId, idx: +el.dataset.i }); }
+  catch (err) { toast(err.message); renderPeek(); }
+});
+
+async function kick(pid) {
+  const p = state && state.players.find(x => x.id === pid);
+  if (p && confirm(`Remove ${p.name} from this game?`)) await api('/api/host/kick', { code: CODE, playerId: pid });
+}
+
+live({ code: CODE, role: 'host' }, render);
+// keep a free cloud host awake while this main screen is open (it sleeps after 15 quiet minutes)
+setInterval(() => fetch('/api/ping').catch(() => {}), 4 * 60 * 1000);
+</script>
+</body>
+</html>

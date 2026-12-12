@@ -1,0 +1,6 @@
+node_modules/
+games-data.json*
+backup-before-bugfix/
+.claude/
+orig/
+*.log

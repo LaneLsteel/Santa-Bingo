@@ -1,0 +1,630 @@
+// Santa Bingo server — run with: node server.js
+// No database needed: games are kept in memory and saved to games-data.json.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const QRCode = require('qrcode');
+
+const PORT = Number(process.env.PORT) || 3000;
+const MAX_PLAYERS = 150; // per game
+const LETTERS = 'SANTA';
+const PUBLIC = path.join(__dirname, 'public');
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'games-data.json');
+
+const ROASTS = [
+  "How embarrassing, you don't know how to read!",
+  'Were your eyes closed?! That number was never called!',
+  'Santa saw that. You are now on the NAUGHTY list.',
+  "Nice try, elf. That one wasn't called!",
+  'Did the eggnog mark that one for you?',
+  'Rudolph has better eyesight than you!',
+  'Ho ho... NO. That number never came out!',
+];
+
+// ---------- lines on a 5x5 card (cell index = row*5 + col) ----------
+const LINES = [];
+for (let r = 0; r < 5; r++) LINES.push({ name: `Row ${r + 1}`, cells: [0, 1, 2, 3, 4].map(c => r * 5 + c) });
+for (let c = 0; c < 5; c++) LINES.push({ name: `${LETTERS[c]} column`, cells: [0, 1, 2, 3, 4].map(r => r * 5 + c) });
+LINES.push({ name: 'Diagonal ↘', cells: [0, 6, 12, 18, 24] });
+LINES.push({ name: 'Diagonal ↗', cells: [4, 8, 12, 16, 20] });
+const FREE = 12;
+
+// winning patterns the game master picks for each round
+const PATTERNS = {
+  line:    { name: 'Any line',       emoji: '\u2796', show: [10, 11, 12, 13, 14], shapes: LINES },
+  corners: { name: 'Four corners',   emoji: '\u{1F532}', shapes: [{ name: 'Four corners', cells: [0, 4, 20, 24] }] },
+  x:       { name: 'Big X',          emoji: '\u274C', shapes: [{ name: 'Big X', cells: [0, 4, 6, 8, 12, 16, 18, 20, 24] }] },
+  cane:    { name: 'Candy cane',     emoji: '\u{1F36D}', shapes: [{ name: 'Candy cane', cells: [1, 2, 3, 6, 8, 11, 16, 21] }] },
+  tree:    { name: 'Christmas tree', emoji: '\u{1F384}', shapes: [{ name: 'Christmas tree', cells: [2, 6, 7, 8, 10, 11, 12, 13, 14, 17, 22] }] },
+  frame:   { name: 'Picture frame',  emoji: '\u{1F5BC}\uFE0F', shapes: [{ name: 'Picture frame', cells: [0, 1, 2, 3, 4, 5, 9, 10, 14, 15, 19, 20, 21, 22, 23, 24] }] },
+};
+const patternOf = g => PATTERNS[g.pattern] || PATTERNS.line;
+const patternInfo = g => {
+  const pt = patternOf(g);
+  return { key: PATTERNS[g.pattern] ? g.pattern : 'line', name: pt.name, emoji: pt.emoji, cells: pt.show || pt.shapes[0].cells };
+};
+
+// ---------- state ----------
+let games = {};
+const own = (o, k) => o != null && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+const G = code => (own(games, code) ? games[code] : undefined);           // game by code (safe for odd input)
+const P = (g, pid) => (g && own(g.players, pid) ? g.players[pid] : undefined); // player in a game
+function loadGames(file) {
+  const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) || {};
+  for (const g of Object.values(parsed)) {
+    // a review timer doesn't survive a restart, so don't leave the game stuck paused
+    if (g.review && !(g.review.until > Date.now())) g.review = null;
+  }
+  return parsed;
+}
+try {
+  if (fs.existsSync(DATA_FILE)) games = loadGames(DATA_FILE);
+} catch (e) {
+  // the main file is damaged (e.g. the PC lost power mid-save): fall back to the last good copy
+  try { games = loadGames(DATA_FILE + '.bak'); console.warn('Saved games were damaged, restored the backup copy.'); }
+  catch { console.warn('Could not read saved games, starting fresh.'); games = {}; }
+}
+// a review that was on screen when the server restarted still closes itself on time
+for (const g of Object.values(games)) {
+  if (g.review) { const at = g.review.at; setTimeout(() => { if (g.review && g.review.at === at) { g.review = null; broadcast(g.code); } }, g.review.until - Date.now()); }
+}
+
+let saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    // write to a temp file, then swap it in, so a crash mid-save can't wipe the games
+    const tmp = DATA_FILE + '.tmp';
+    fs.writeFile(tmp, JSON.stringify(games), err => {
+      if (err) return console.warn('Could not save games:', err.message);
+      fs.copyFile(DATA_FILE, DATA_FILE + '.bak', () => fs.rename(tmp, DATA_FILE, e => { if (e) fs.writeFile(DATA_FILE, JSON.stringify(games), () => {}); }));
+    });
+  }, 300);
+}
+
+const id = (n = 8) => crypto.randomBytes(n).toString('hex').slice(0, n);
+function newGameCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code;
+  do { code = Array.from({ length: 4 }, () => chars[crypto.randomInt(chars.length)]).join(''); } while (games[code]);
+  return code;
+}
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function newCard() {
+  const card = new Array(25);
+  for (let c = 0; c < 5; c++) {
+    const pool = shuffle(Array.from({ length: 15 }, (_, i) => c * 15 + i + 1)).slice(0, 5).sort((a, b) => a - b);
+    for (let r = 0; r < 5; r++) card[r * 5 + c] = pool[r];
+  }
+  card[FREE] = 0; // free space
+  return card;
+}
+const label = n => `${LETTERS[Math.floor((n - 1) / 15)]}${n}`;
+
+// ---------- claim checking ----------
+function checkClaim(game, player) {
+  const drawn = new Set(game.drawn);
+  const marks = player.marks.filter(i => i !== FREE);
+  // walk the card column by column (S1, S2, ... like reading down the board)
+  const order = [...marks].sort((a, b) => (a % 5) - (b % 5) || a - b);
+  const sequence = order.map(idx => ({ idx, num: player.card[idx], label: label(player.card[idx]), ok: drawn.has(player.card[idx]) }));
+  const isGood = idx => idx === FREE || (player.marks.includes(idx) && drawn.has(player.card[idx]));
+  const SHAPES = patternOf(game).shapes;
+  const validLines = SHAPES.map((l, i) => (l.cells.every(isGood) ? i : -1)).filter(i => i >= 0);
+  const newLines = validLines.filter(i => !player.usedLines.includes(i));
+  const wrong = sequence.filter(s => !s.ok).length;
+  const blackout = player.card.every((_, i) => isGood(i));
+  let verdict;
+  if (blackout && !player.blackout) verdict = 'blackout'; // a full board always counts, even after winning the pattern
+  else if (newLines.length) verdict = 'bingo';
+  else verdict = 'false';
+  return {
+    claimId: id(10),
+    playerId: player.id,
+    name: player.name,
+    card: player.card,
+    marks: [...player.marks],
+    sequence,
+    validLines,
+    newLines,
+    newLineNames: newLines.map(i => SHAPES[i].name),
+    wrong,
+    verdict,
+    ...pickRoasts(game, player),
+    yelled: null, // the host decides if they really yelled it out loud
+    revealed: false,
+    applied: false,
+  };
+}
+// the game master's own roast lines win; {name} becomes the player's name
+function pickRoasts(game, player) {
+  const fill = r => r.replace(/\{name\}/gi, () => player.name);
+  const custom = (game.roasts || []).filter(Boolean);
+  if (custom.length) {
+    const list = shuffle(custom.map(fill));
+    return { roast: list[0], extraRoasts: list.slice(1).concat(list[0]) };
+  }
+  return { roast: player.falseClaims ? ROASTS[1 + crypto.randomInt(ROASTS.length - 1)] : ROASTS[0], extraRoasts: null };
+}
+
+// ---------- the Naughty Elf ----------
+function elfTargets(g, exceptId) {
+  return Object.values(g.players).filter(p => p.id !== exceptId && !p.pendingClaim && !p.blackout);
+}
+// the elf either steals a mark off the board or marks a space for them (usually a wrong one)
+function elfSend(g, from, target) {
+  const drawn = new Set(g.drawn);
+  const marked = target.marks.filter(i => i !== FREE);
+  const unmarked = target.card.map((_, i) => i).filter(i => i !== FREE && !target.marks.includes(i));
+  let action = marked.length && (crypto.randomInt(2) === 0 || !unmarked.length) ? 'steal' : 'click';
+  if (action === 'click' && !unmarked.length) action = 'steal';
+  let pool;
+  if (action === 'steal') { pool = marked.filter(i => drawn.has(target.card[i])); if (!pool.length) pool = marked; }
+  else { pool = unmarked.filter(i => !drawn.has(target.card[i])); if (!pool.length) pool = unmarked; }
+  let idx = null;
+  if (pool.length) {
+    idx = pool[crypto.randomInt(pool.length)];
+    target.marks = action === 'steal' ? target.marks.filter(i => i !== idx) : [...target.marks, idx];
+  }
+  target.elfHits = (target.elfHits || 0) + 1;
+  g.elf = {
+    on: true, holder: target.id,
+    event: { id: id(10), to: target.id, toName: target.name, fromName: from ? from.name : null, action, idx, num: idx === null ? null : target.card[idx], at: Date.now() },
+  };
+}
+function elfSendRandom(g, exceptId, from = null) {
+  const list = elfTargets(g, exceptId);
+  if (!list.length) { if (g.elf) g.elf.holder = null; return false; }
+  elfSend(g, from, list[crypto.randomInt(list.length)]);
+  return true;
+}
+
+function applyClaim(game, claim) {
+  if (claim.applied) return;
+  claim.applied = true;
+  claim.revealed = true;
+  const p = P(game, claim.playerId);
+  if (!p) return;
+  p.pendingClaim = false;
+  if (claim.verdict === 'forfeit') {
+    // didn't yell it: no gift, and the bingo they had is burned
+    p.forfeits = (p.forfeits || 0) + 1;
+    p.usedLines.push(...claim.newLines);
+    p.notice = { id: claim.claimId, verdict: 'forfeit' };
+    return;
+  }
+  if (claim.verdict === 'false') { if (claim.wrong) p.falseClaims = (p.falseClaims || 0) + 1; return; } // 🤡 only for marking numbers that were never called
+  p.gifts = (p.gifts || 0) + 1;
+  p.usedLines.push(...claim.newLines);
+  if (claim.verdict === 'blackout') p.blackout = true;
+}
+
+// ---------- views sent to screens ----------
+function onlineCount(code, pid) {
+  return clients.filter(c => c.code === code && c.playerId === pid).length;
+}
+function hostView(g) {
+  return {
+    role: 'host',
+    code: g.code, name: g.name, drawn: g.drawn, current: g.current, round: g.round,
+    players: Object.values(g.players).map(p => ({
+      id: p.id, name: p.name, gifts: p.gifts || 0, falseClaims: p.falseClaims || 0,
+      forfeits: p.forfeits || 0, blackout: !!p.blackout, online: onlineCount(g.code, p.id) > 0, marked: p.marks.length - 1,
+      card: p.card, marks: p.marks, pendingClaim: !!p.pendingClaim, pranked: p.pranked || 0, elfHits: p.elfHits || 0, joinedAt: p.joinedAt || 0,
+    })).sort((a, b) => b.gifts - a.gifts || a.name.localeCompare(b.name)),
+    claim: g.claims[0] || null,
+    review: g.review || null,
+    reviewsLeft: g.reviewsLeft ?? 2,
+    queued: Math.max(0, g.claims.length - 1),
+    lines: patternOf(g).shapes.map(l => l.cells),
+    pattern: patternInfo(g),
+    elf: g.elf ? { on: true, holderName: g.elf.holder && P(g, g.elf.holder) ? P(g, g.elf.holder).name : null, event: g.elf.event || null } : null,
+    patterns: Object.entries(PATTERNS).map(([key, pt]) => ({ key, name: pt.name, emoji: pt.emoji, cells: pt.show || pt.shapes[0].cells })),
+  };
+}
+function playerView(g, pid) {
+  const p = P(g, pid);
+  if (!p) return { role: 'player', code: g.code, kicked: true };
+  const c = g.claims[0];
+  return {
+    role: 'player',
+    code: g.code, name: g.name, round: g.round,
+    current: g.current, drawnCount: g.drawn.length,
+    me: { id: p.id, name: p.name, card: p.card, marks: p.marks, gifts: p.gifts || 0, blackout: !!p.blackout, pendingClaim: !!p.pendingClaim, falseClaims: p.falseClaims || 0, reviewsLeft: p.reviewsLeft ?? 1, notice: p.notice || null },
+    claim: c ? {
+      claimId: c.claimId, name: c.name, isMe: c.playerId === pid, revealed: c.revealed, yelled: c.yelled,
+      verdict: c.revealed ? c.verdict : null, roast: c.revealed && c.wrong ? c.roast : null, wrong: c.revealed ? c.wrong : null,
+    } : null,
+    queued: Math.max(0, g.claims.length - 1),
+    review: g.review || null,
+    pattern: patternInfo(g),
+    elf: g.elf ? {
+      holderIsMe: g.elf.holder === pid,
+      holderName: g.elf.holder && P(g, g.elf.holder) ? P(g, g.elf.holder).name : null,
+      event: g.elf.event && g.elf.event.to === pid ? g.elf.event : null,
+      targets: g.elf.holder === pid ? elfTargets(g, pid).map(x => ({ id: x.id, name: x.name })) : [],
+    } : null,
+  };
+}
+
+// ---------- live updates (Server-Sent Events) ----------
+let clients = [];
+function send(c) {
+  const g = G(c.code);
+  if (!g) { c.res.write(`data: ${JSON.stringify({ gone: true })}\n\n`); return; }
+  const view = c.role === 'host' ? hostView(g) : playerView(g, c.playerId);
+  c.res.write(`data: ${JSON.stringify(view)}\n\n`);
+}
+// Updates are batched: everything that happens within 60 ms goes out as one update per screen.
+// A tap on a board only changes that player's phone and the main screen, so only they get an update.
+const pending = new Map(); // code -> { all: bool, players: Set }
+const BATCH_MS = 60;
+function queue(code, playerIds) {
+  let p = pending.get(code);
+  if (!p) { p = { all: false, players: new Set() }; pending.set(code, p); setTimeout(() => flush(code), BATCH_MS); }
+  if (playerIds) playerIds.forEach(id => p.players.add(id)); else p.all = true;
+}
+function flush(code) {
+  const p = pending.get(code); pending.delete(code);
+  if (!p) return;
+  for (const c of clients) {
+    if (c.code !== code) continue;
+    if (p.all || c.role === 'host' || p.players.has(c.playerId)) send(c);
+  }
+  save();
+}
+function broadcast(code) { queue(code); }                       // everyone in the game
+function notifyPlayers(code, ids) { queue(code, ids); }          // just these phones + the main screen
+setInterval(() => clients.forEach(c => c.res.write(': ping\n\n')), 20000);
+
+// ---------- helpers ----------
+function lanAddresses() {
+  const out = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+    for (const a of list || []) {
+      if (a.family === 'IPv4' && !a.internal) out.push({ name, ip: a.address });
+    }
+  }
+  const score = ({ name, ip }) => {
+    let s = 0;
+    if (/^192\.168\./.test(ip)) s += 3;
+    else if (/^10\./.test(ip)) s += 2;
+    else if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) s += 1;
+    if (/wi-?fi|wlan|wireless/i.test(name)) s += 3;
+    if (/ethernet/i.test(name)) s += 2;
+    if (/vEthernet|virtual|vmware|virtualbox|hyper-v|wsl|docker|loopback|bluetooth/i.test(name)) s -= 10;
+    return s;
+  };
+  return out.sort((a, b) => score(b) - score(a));
+}
+function readBody(req) {
+  return new Promise(resolve => {
+    let body = '';
+    req.on('data', d => { body += d; if (body.length > 1e5) req.destroy(); });
+    req.on('end', () => { try { resolve(JSON.parse(body || '{}')); } catch { resolve({}); } });
+  });
+}
+function json(res, status, obj) {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+}
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+function serveFile(res, file) {
+  const full = path.join(PUBLIC, file);
+  if (!full.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
+  fs.readFile(full, (err, data) => {
+    if (err) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.end(data);
+  });
+}
+
+// ---------- API ----------
+const routes = {
+  'GET /api/info': (req, res) => json(res, 200, { port: PORT, addresses: lanAddresses() }),
+  // the main screen calls this every few minutes so a free cloud host doesn't put the game to sleep mid-party
+  'GET /api/ping': (req, res) => json(res, 200, { ok: true, games: Object.keys(games).length }),
+
+  'GET /api/games': (req, res) => json(res, 200, Object.values(games)
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .map(g => ({ code: g.code, name: g.name, players: Object.keys(g.players).length, drawn: g.drawn.length }))),
+
+  'POST /api/games': async (req, res) => {
+    const { name } = await readBody(req);
+    const code = newGameCode();
+    games[code] = {
+      code, name: String(name || `Game ${Object.keys(games).length + 1}`).slice(0, 40),
+      createdAt: Date.now(), drawn: [], current: null, round: 1, players: {}, claims: [], reviewsLeft: 2,
+    };
+    save();
+    json(res, 200, { code });
+  },
+
+  'POST /api/games/delete': async (req, res) => {
+    const { code } = await readBody(req);
+    if (G(code)) { delete games[code]; broadcast(code); }
+    json(res, 200, { ok: true });
+  },
+
+  'POST /api/games/roasts': async (req, res) => {
+    const { code, roasts } = await readBody(req);
+    const g = G(code);
+    if (!g) return json(res, 404, { error: 'Game not found' });
+    if (Array.isArray(roasts)) {
+      g.roasts = roasts.map(r => String(r).trim().slice(0, 160)).filter(Boolean).slice(0, 100);
+      save();
+    }
+    json(res, 200, { roasts: g.roasts || [], defaults: ROASTS });
+  },
+
+  'POST /api/join': async (req, res) => {
+    const { code, name } = await readBody(req);
+    const g = G(String(code || '').toUpperCase());
+    if (!g) return json(res, 404, { error: 'That game does not exist (anymore).' });
+    let clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 20);
+    if (!clean) return json(res, 400, { error: 'Please type your name.' });
+    if (Object.keys(g.players).length >= MAX_PLAYERS) return json(res, 409, { error: `This game is full (${MAX_PLAYERS} players). Ask the host to start another game!` });
+    // two people named "Mom"? the second one becomes "Mom 2" so everyone can tell them apart
+    const taken = new Set(Object.values(g.players).map(p => p.name.toLowerCase()));
+    if (taken.has(clean.toLowerCase())) {
+      let n = 2; while (taken.has(`${clean.slice(0, 17)} ${n}`.toLowerCase())) n++;
+      clean = `${clean.slice(0, 17)} ${n}`;
+    }
+    const pid = id(12);
+    g.players[pid] = { id: pid, name: clean, card: newCard(), marks: [FREE], gifts: 0, falseClaims: 0, usedLines: [], blackout: false, pendingClaim: false, joinedAt: Date.now() };
+    broadcast(g.code);
+    json(res, 200, { playerId: pid });
+  },
+
+  'POST /api/mark': async (req, res) => {
+    const { code, playerId, idx } = await readBody(req);
+    const g = G(code); const p = P(g, playerId);
+    if (!p) return json(res, 404, { error: 'Not in game' });
+    const i = Number(idx);
+    if (!(i >= 0 && i < 25) || i === FREE) return json(res, 400, { error: 'Bad cell' });
+    if (p.pendingClaim) return json(res, 409, { error: 'Your board is being checked!' });
+    p.marks = p.marks.includes(i) ? p.marks.filter(x => x !== i) : [...p.marks, i];
+    notifyPlayers(code, [p.id]);
+    json(res, 200, { ok: true });
+  },
+
+  // a player asks for a review: game pauses and the big screen shows every number called (1 per round)
+  'POST /api/review': async (req, res) => {
+    const { code, playerId } = await readBody(req);
+    const g = G(code); const p = P(g, playerId);
+    if (!p) return json(res, 404, { error: 'Not in game' });
+    const left = p.reviewsLeft ?? 1;
+    if (left <= 0) return json(res, 409, { error: 'You already used your review!' });
+    if (g.claims.length) return json(res, 409, { error: 'Wait — someone is getting checked!' });
+    if (g.review) return json(res, 409, { error: 'A review is already on the big screen!' });
+    p.reviewsLeft = left - 1;
+    const REVIEW_MS = 15000;
+    g.review = { name: p.name, at: Date.now(), until: Date.now() + REVIEW_MS };
+    const at = g.review.at;
+    setTimeout(() => { const gg = G(code); if (gg && gg.review && gg.review.at === at) { gg.review = null; broadcast(code); } }, REVIEW_MS);
+    broadcast(code);
+    json(res, 200, { ok: true });
+  },
+
+  'POST /api/host/endreview': async (req, res) => {
+    const { code } = await readBody(req);
+    const g = G(code);
+    if (g) { g.review = null; broadcast(code); }
+    json(res, 200, { ok: true });
+  },
+
+  'POST /api/claim': async (req, res) => {
+    const { code, playerId } = await readBody(req);
+    const g = G(code); const p = P(g, playerId);
+    if (!p) return json(res, 404, { error: 'Not in game' });
+    if (p.blackout) return json(res, 409, { error: "You're blacked out — no more gift exchanges!" });
+    if (p.pendingClaim) return json(res, 409, { error: 'Already being checked!' });
+    if (!g.drawn.length) return json(res, 409, { error: 'No numbers have been drawn yet!' });
+    p.pendingClaim = true;
+    g.review = null;
+    g.claims.push(checkClaim(g, p));
+    broadcast(code);
+    json(res, 200, { ok: true });
+  },
+
+  // game master decides: did they actually yell SANTA BINGO?
+  'POST /api/host/yelled': async (req, res) => {
+    const { code, claimId, yelled } = await readBody(req);
+    const g = G(code);
+    const c = g && g.claims[0];
+    if (!c || c.claimId !== claimId || c.yelled !== null) return json(res, 409, { error: 'Already decided' });
+    if (yelled) c.yelled = true;
+    else { c.yelled = false; c.verdict = 'forfeit'; applyClaim(g, c); g.claims.shift(); } // board disappears, game goes on
+    broadcast(code);
+    json(res, 200, { ok: true });
+  },
+
+  // host screen tells us the dramatic reveal finished, so phones can see the verdict
+  'POST /api/host/revealed': async (req, res) => {
+    const { code, claimId } = await readBody(req);
+    const g = G(code);
+    const c = g && g.claims[0];
+    if (c && c.claimId === claimId) { applyClaim(g, c); broadcast(code); }
+    json(res, 200, { ok: true });
+  },
+
+  'POST /api/host/continue': async (req, res) => {
+    const { code } = await readBody(req);
+    const g = G(code);
+    if (!g) return json(res, 404, {});
+    const c = g.claims.shift();
+    if (c) applyClaim(g, c);
+    broadcast(code);
+    json(res, 200, { ok: true });
+  },
+
+  'POST /api/host/draw': async (req, res) => {
+    const { code } = await readBody(req);
+    const g = G(code);
+    if (!g) return json(res, 404, {});
+    if (g.claims.length) return json(res, 409, { error: 'Check the SANTA BINGO first!' });
+    if (g.review) return json(res, 409, { error: 'Close the review first!' });
+    const left = [];
+    for (let n = 1; n <= 75; n++) if (!g.drawn.includes(n)) left.push(n);
+    if (!left.length) return json(res, 409, { error: 'All 75 balls have been drawn!' });
+    const n = left[crypto.randomInt(left.length)];
+    g.drawn.push(n); g.current = n;
+    broadcast(code);
+    json(res, 200, { n });
+  },
+
+  'POST /api/host/undo': async (req, res) => {
+    const { code } = await readBody(req);
+    const g = G(code);
+    if (!g || g.claims.length) return json(res, 409, {});
+    g.drawn.pop(); g.current = g.drawn[g.drawn.length - 1] || null;
+    broadcast(code);
+    json(res, 200, { ok: true });
+  },
+
+  'POST /api/host/newround': async (req, res) => {
+    const { code, keepGifts, pattern } = await readBody(req);
+    const g = G(code);
+    if (!g) return json(res, 404, {});
+    g.drawn = []; g.current = null; g.claims = []; g.review = null; g.pattern = PATTERNS[pattern] ? pattern : 'line'; g.round = (g.round || 1) + 1; g.reviewsLeft = 2;
+    for (const p of Object.values(g.players)) {
+      Object.assign(p, { card: newCard(), marks: [FREE], usedLines: [], blackout: false, pendingClaim: false, reviewsLeft: 1 });
+      if (!keepGifts) { p.gifts = 0; p.falseClaims = 0; p.forfeits = 0; }
+    }
+    broadcast(code);
+    json(res, 200, { ok: true });
+  },
+
+  // someone asked "what's been called?" -- only 2 looks per round
+  'POST /api/host/review': async (req, res) => {
+    const { code } = await readBody(req);
+    const g = G(code);
+    if (!g) return json(res, 404, {});
+    const left = g.reviewsLeft ?? 2;
+    if (left <= 0) return json(res, 409, { error: 'No more reviews this round!' });
+    g.reviewsLeft = left - 1;
+    broadcast(code);
+    json(res, 200, { reviewsLeft: g.reviewsLeft });
+  },
+
+  // the prank: the main screen sneaks a mark onto (or off) someone's board
+  'POST /api/host/mark': async (req, res) => {
+    const { code, playerId, idx } = await readBody(req);
+    const g = G(code); const p = P(g, playerId);
+    if (!p) return json(res, 404, { error: 'Player not found' });
+    const i = Number(idx);
+    if (!(i >= 0 && i < 25) || i === FREE) return json(res, 400, { error: 'Bad cell' });
+    if (p.pendingClaim) return json(res, 409, { error: 'Their board is being checked right now!' });
+    if (p.marks.includes(i)) p.marks = p.marks.filter(x => x !== i);
+    else { p.marks = [...p.marks, i]; p.pranked = (p.pranked || 0) + 1; } // counted for the end-of-night awards
+    notifyPlayers(code, [p.id]);
+    json(res, 200, { ok: true });
+  },
+
+  // main-screen checkbox: let the Naughty Elf loose (or catch it)
+  'POST /api/host/elf': async (req, res) => {
+    const { code, on } = await readBody(req);
+    const g = G(code);
+    if (!g) return json(res, 404, {});
+    if (!on) { g.elf = null; broadcast(code); return json(res, 200, { ok: true }); }
+    g.elf = { on: true, holder: null, event: null };
+    if (!elfSendRandom(g)) { g.elf = null; broadcast(code); return json(res, 409, { error: 'Nobody to send the elf to yet!' }); }
+    broadcast(code);
+    json(res, 200, { ok: true });
+  },
+  'POST /api/host/elf/random': async (req, res) => {
+    const { code } = await readBody(req);
+    const g = G(code);
+    if (!g || !g.elf) return json(res, 409, { error: 'The elf is not loose' });
+    if (!elfSendRandom(g, g.elf.holder)) { broadcast(code); return json(res, 409, { error: 'Nobody to send the elf to!' }); }
+    broadcast(code);
+    json(res, 200, { ok: true });
+  },
+  // a victim passes the elf on to someone else
+  'POST /api/elf/send': async (req, res) => {
+    const { code, playerId, targetId } = await readBody(req);
+    const g = G(code);
+    const from = P(g, playerId);
+    if (!from || !g.elf) return json(res, 409, { error: 'The elf has left the building.' });
+    if (g.elf.holder !== playerId) return json(res, 409, { error: "You don't have the elf!" });
+    if (targetId === 'random') {
+      // nobody else can take it: the elf goes back to "looking for a victim" so this phone isn't stuck on the letter
+      if (!elfSendRandom(g, playerId, from)) { broadcast(code); return json(res, 409, { error: 'Nobody else to send it to — the elf will wait for someone new!' }); }
+    }
+    else {
+      const t = P(g, targetId);
+      if (!t || t.id === playerId) return json(res, 400, { error: 'Pick someone else!' });
+      if (t.pendingClaim || t.blackout) return json(res, 409, { error: `${t.name} can't be elfed right now — pick someone else!` });
+      elfSend(g, from, t);
+    }
+    broadcast(code);
+    json(res, 200, { ok: true });
+  },
+
+  'POST /api/host/kick': async (req, res) => {
+    const { code, playerId } = await readBody(req);
+    const g = G(code);
+    if (P(g, playerId)) {
+      delete g.players[playerId];
+      if (g.elf && g.elf.holder === playerId) elfSendRandom(g, playerId);
+      g.claims = g.claims.filter(c => c.playerId !== playerId);
+      broadcast(code);
+    }
+    json(res, 200, { ok: true });
+  },
+};
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  try {
+    const route = routes[`${req.method} ${p}`];
+    if (route) return await route(req, res);
+
+    if (p === '/events') {
+      const code = url.searchParams.get('code');
+      const role = url.searchParams.get('role') === 'host' ? 'host' : 'player';
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+      res.write('retry: 1500\n\n');
+      const c = { res, code, role, playerId: url.searchParams.get('playerId') };
+      clients.push(c);
+      send(c);
+      if (role === 'player') broadcastHostsOnly(code);
+      req.on('close', () => { clients = clients.filter(x => x !== c); if (role === 'player') broadcastHostsOnly(code); });
+      return;
+    }
+
+    if (p === '/qr.svg') {
+      const svg = await QRCode.toString(url.searchParams.get('text') || '', { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0b3d2e', light: '#ffffff' } });
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });
+      return res.end(svg);
+    }
+
+    if (p === '/nosleep.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'max-age=3600' });
+      return fs.createReadStream(require.resolve('nosleep.js/dist/NoSleep.min.js')).pipe(res);
+    }
+    if (p === '/' || p === '/index.html') return serveFile(res, 'index.html');
+    if (/^\/host\/[A-Z0-9]+$/i.test(p)) return serveFile(res, 'host.html');
+    if (/^\/play\/[A-Z0-9]+$/i.test(p)) return serveFile(res, 'play.html');
+    if (p === '/play') return serveFile(res, 'play.html');
+    return serveFile(res, p.slice(1));
+  } catch (e) {
+    console.error(e);
+    json(res, 500, { error: 'Server error' });
+  }
+});
+function broadcastHostsOnly(code) { queue(code, []); }
+
+server.listen(PORT, '0.0.0.0', () => {
+  const addrs = lanAddresses();
+  console.log('\n  \u{1F385}  SANTA BINGO is running!\n');
+  console.log(`  Open the MAIN SCREEN on this computer:  http://localhost:${PORT}`);
+  if (addrs.length) console.log(`  Phones join over Wi-Fi at:             http://${addrs[0].ip}:${PORT}`);
+  console.log('\n  Keep this window open while you play. Press Ctrl+C to stop.\n');
+});

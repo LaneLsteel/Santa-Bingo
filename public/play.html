@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b3d2e">
+<title>Santa Bingo</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { min-height: 100dvh; }
+  .screen { position: relative; z-index: 1; max-width: 520px; margin: 0 auto; padding: max(10px, env(safe-area-inset-top)) 12px 16px; display: none; }
+  .screen.show { display: block; }
+  h1 { font-family: var(--title); text-align: center; font-size: 64px; margin: 20px 0 0; line-height: 1; text-shadow: 0 5px 0 rgba(0,0,0,.3); }
+  .lead { text-align: center; font-size: 18px; opacity: .9; margin: 10px 0 24px; }
+  #joinForm { display: grid; gap: 14px; padding: 20px; }
+  #joinForm .btn { font-size: 22px; padding: 16px; }
+  .err { color: #ffb4b4; font-weight: 800; text-align: center; min-height: 1.2em; }
+
+  /* game */
+  .topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .topbar .gifts { font-weight: 900; font-size: 20px; color: var(--gold); }
+  .topbar .me { text-align: right; font-weight: 800; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+  .callbox { text-align: center; }
+  .callbox .ball { font-size: 110px; margin: 0 auto; }
+  .callbox .ball.new { animation: newBall .9s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes newBall { 0% { transform: translateY(-60px) rotate(-200deg) scale(.4); } 100% { transform: none; } }
+  .callbox .lab { font-family: var(--title); font-size: 30px; line-height: 1; margin-top: 2px; }
+  .recent { display: flex; justify-content: center; gap: 6px; margin: 6px 0 10px; min-height: 38px; align-items: center; }
+  .recent .ball { font-size: 36px; }
+  .recent .lbl { font-size: 12px; opacity: .7; font-weight: 800; margin-right: 4px; }
+
+  .banner { border-radius: 14px; padding: 10px 12px; text-align: center; font-weight: 900; margin-bottom: 10px; display: none; }
+  .banner.show { display: block; }
+  .banner.pause { background: rgba(200,16,46,.9); }
+  .banner.out { background: #111; color: var(--gold); border: 2px solid var(--gold); }
+
+  .patline { text-align: center; font-weight: 900; color: var(--gold); margin: 4px 0 10px; display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 16px; }
+  .patline .mini { font-size: 16px; }
+  #card { font-size: clamp(20px, 7vw, 32px); }
+  #card .head { font-size: 1.3em; }
+  #card .cell { cursor: pointer; }
+  #card .cell:active { transform: scale(.92); }
+  #card .cell.on { background: var(--red); color: white; border-color: var(--red-dark); box-shadow: inset 0 -4px 0 rgba(0,0,0,.2); }
+  #card .cell.on::before { content: ''; position: absolute; inset: 14%; border-radius: 50%; border: 3px solid rgba(255,255,255,.55); }
+  #card.locked { filter: saturate(.7); pointer-events: none; }
+
+  #bingoBtn { width: 100%; margin-top: 14px; font-size: 34px; padding: 16px; border-radius: 22px; font-family: var(--title); letter-spacing: 1px;
+    background: linear-gradient(180deg, #ff3b4f, var(--red)); box-shadow: 0 7px 0 var(--red-dark), 0 0 30px rgba(255,59,79,.45); }
+  #reviewBtn { width: 100%; margin-top: 12px; font-size: 18px; padding: 12px; }
+  .rv { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 10px 0 14px; }
+  .rv .L { font-family: var(--title); font-size: 26px; color: white; background: var(--c); border-radius: 8px; line-height: 1.2; }
+  .rv .n { font-weight: 900; font-size: 14px; border-radius: 6px; padding: 2px 0; background: #ece6d6; color: #b5ad99; }
+  .rv .n.on { background: var(--c); color: white; }
+  .rvtimer { font-weight: 900; color: var(--red); }
+  .tip { text-align: center; opacity: .65; font-size: 13px; margin-top: 12px; }
+
+  .modal { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.75); display: none; align-items: center; justify-content: center; padding: 20px; }
+  .modal.show { display: flex; }
+  .modal .box { background: var(--snow); color: var(--ink); border-radius: 22px; padding: 24px 20px; text-align: center; max-width: 420px; width: 100%; border: 5px solid var(--gold); animation: pop .35s cubic-bezier(.2,1.5,.4,1); }
+  @keyframes pop { from { transform: scale(.5); opacity: 0; } }
+  .modal .big { font-size: 64px; line-height: 1; }
+  .modal h2 { font-family: var(--title); font-size: 38px; margin: 8px 0; line-height: 1.05; color: var(--red); }
+  .modal p { font-size: 18px; font-weight: 700; margin: 8px 0 18px; }
+  .modal .row { display: grid; gap: 10px; }
+  .modal .btn.ghost { color: var(--ink); background: #e9e2cf; }
+  /* naughty elf */
+  .elfwalker { position: fixed; z-index: 70; font-size: 60px; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0,0,0,.5)); }
+  .elfwalker .bod { display: inline-block; animation: elfhop .3s ease-in-out infinite alternate; }
+  .elfwalker.busy .bod { animation: elfshake .12s linear infinite; }
+  .elfwalker .loot { position: absolute; right: -18px; top: 6px; font-size: 16px; font-weight: 900; background: white; color: var(--red); border-radius: 8px; padding: 0 5px; }
+  .elfwalker .loot:empty { display: none; }
+  @keyframes elfhop { from { transform: translateY(0) rotate(-10deg); } to { transform: translateY(-10px) rotate(10deg); } }
+  @keyframes elfshake { 0% { transform: rotate(-15deg); } 50% { transform: rotate(15deg); } 100% { transform: rotate(-15deg); } }
+  #card .cell.elfwiggle { animation: elfshake .1s linear infinite; }
+  .elfpuff { position: fixed; z-index: 71; font-size: 40px; pointer-events: none; animation: puff .9s ease-out forwards; }
+  @keyframes puff { from { transform: scale(.3); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
+  #elfModal .box { max-height: 86dvh; overflow-y: auto; text-align: left; border-color: #2a9d4a; padding: 20px 18px; }
+  #elfModal .elfhead { text-align: center; font-size: 70px; line-height: 1; }
+  #elfModal h2 { text-align: center; color: #1f7a3f; }
+  #elfModal .letter p { font-size: 16px; font-weight: 600; line-height: 1.5; margin: 0 0 12px; }
+  #elfModal .sendbox { border-top: 3px dashed #c8102e; margin-top: 14px; padding-top: 14px; text-align: center; }
+  #elfModal .sendbox h3 { font-family: var(--title); color: var(--red); font-size: 28px; margin: 0 0 10px; }
+  #elfModal .targets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #elfModal .targets .btn { font-size: 16px; padding: 10px 6px; }
+  #elfModal .targets .rand { grid-column: 1 / -1; }
+  .center-msg { text-align: center; margin-top: 30vh; font-size: 22px; font-weight: 800; }
+  #helpBtn { display: block; margin: 10px auto 0; }
+  /* quick-start tour */
+  .tour { position: fixed; inset: 0; z-index: 90; }
+  .tour.center { background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; padding: 18px; }
+  .tour-hole { position: fixed; border-radius: 18px; box-shadow: 0 0 0 200vmax rgba(0,0,0,.72), 0 0 0 4px var(--gold), 0 0 24px 6px rgba(245,197,66,.7);
+    pointer-events: none; transition: all .35s ease; }
+  .tour-arrow { position: fixed; font-size: 52px; line-height: 1; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); transition: left .35s, top .35s; }
+  .tour-arrow.down { animation: tourDown .6s ease-in-out infinite alternate; }
+  .tour-arrow.up { animation: tourUp .6s ease-in-out infinite alternate; }
+  @keyframes tourDown { from { transform: translateY(-8px); } to { transform: translateY(6px); } }
+  @keyframes tourUp { from { transform: translateY(8px); } to { transform: translateY(-6px); } }
+  .tour-bubble { position: fixed; left: 50%; transform: translateX(-50%); width: min(92vw, 420px); background: var(--snow); color: var(--ink);
+    border-radius: 22px; border: 5px solid var(--gold); padding: 18px 18px 16px; text-align: center; box-shadow: 0 14px 40px rgba(0,0,0,.5);
+    animation: tourPop .35s cubic-bezier(.2,1.5,.4,1); }
+  .tour.center .tour-bubble { position: relative; left: auto; transform: none; }
+  @keyframes tourPop { from { opacity: 0; scale: .7; } }
+  .tour-skip { position: absolute; top: 8px; right: 10px; border: 0; background: #e9e2cf; color: #555; font-weight: 800; font-size: 13px; border-radius: 99px; padding: 5px 10px; }
+  .tour-emoji { font-size: 44px; line-height: 1; margin-top: 4px; }
+  .tour-title { font-family: var(--title); color: var(--red); font-size: 30px; margin: 4px 0 6px; line-height: 1.05; }
+  .tour-text { font-size: 16px; font-weight: 700; margin: 0 0 12px; line-height: 1.4; }
+  .tour-text small { display: block; margin-top: 8px; font-size: 13px; opacity: .75; }
+  .tour-dots { display: flex; gap: 6px; justify-content: center; margin-bottom: 12px; }
+  .tour-dots i { width: 8px; height: 8px; border-radius: 50%; background: #d6cdb4; }
+  .tour-dots i.on { background: var(--red); width: 22px; border-radius: 99px; }
+  .tour-btns { display: flex; gap: 10px; }
+  .tour-btns .btn { flex: 1; font-size: 17px; padding: 12px; }
+  .tour-btns .btn.ghost { color: var(--ink); background: #e9e2cf; }
+  #card .cell.tour-demo { animation: tourTap 1.4s ease-in-out infinite; }
+  @keyframes tourTap { 0%, 35% { background: #f1ece0; color: var(--ink); transform: scale(1); }
+    45% { transform: scale(.88); } 55%, 90% { background: var(--red); color: white; transform: scale(1); } 100% { background: #f1ece0; color: var(--ink); } }
+</style>
+</head>
+<body>
+
+<!-- join -->
+<div class="screen" id="joinScreen">
+  <h1 id="logo"></h1>
+  <div class="lead" id="joinLead">Type your name to get your board!</div>
+  <form class="panel" id="joinForm">
+    <input type="text" id="nameInput" placeholder="Your name" maxlength="20" autocomplete="off" autocapitalize="words">
+    <button class="btn" type="submit">Get my board 🎄</button>
+    <div class="err" id="joinErr"></div>
+  </form>
+</div>
+
+<!-- game -->
+<div class="screen" id="gameScreen">
+  <div class="topbar">
+    <div class="gifts" id="gifts">🎁 0</div>
+    <div class="callbox">
+      <div id="callBall"></div>
+      <div class="lab" id="callLab"></div>
+    </div>
+    <div class="me" id="meName"></div>
+  </div>
+  <div class="patline" id="patLine"></div>
+  <div class="banner pause" id="pauseBanner"></div>
+  <div class="banner out" id="outBanner">⭐ BLACKED OUT! ⭐<br>No more gift exchanges for you.</div>
+  <div class="card" id="card"></div>
+  <button class="btn" id="bingoBtn">🎅 SANTA BINGO!</button>
+  <button class="btn ghost" id="reviewBtn">📋 Review calls</button>
+  <div class="tip">Tap a space when its number is called. Tap again to un-mark it.</div>
+  <button class="btn ghost small" id="helpBtn" type="button">❓ How to play</button>
+</div>
+
+<div class="screen" id="msgScreen"><div class="center-msg" id="msgText"></div></div>
+
+<!-- naughty elf letter -->
+<div class="modal" id="elfModal">
+  <div class="box">
+    <div class="elfhead">🧝</div>
+    <h2>A letter from the Naughty Elf!</h2>
+    <div class="letter" id="elfLetter"></div>
+    <div class="sendbox">
+      <h3>Who gets the elf next? 😈</h3>
+      <div class="targets" id="elfTargets"></div>
+    </div>
+  </div>
+</div>
+
+<!-- result -->
+<div class="modal" id="resultModal">
+  <div class="box">
+    <div class="big" id="resEmoji"></div>
+    <h2 id="resTitle"></h2>
+    <p id="resText"></p>
+    <div class="row"><button class="btn green" id="resOk">OK</button></div>
+  </div>
+</div>
+
+<script src="/common.js"></script>
+<script src="/nosleep.js"></script>
+<script src="/elf.js"></script>
+<script src="/tour.js"></script>
+<script>
+const CODE = ((location.pathname.match(/^\/play\/([A-Za-z0-9]+)$/) || [])[1] || new URLSearchParams(location.search).get('game') || '').toUpperCase();
+const KEY = 'santaBingo:' + CODE;
+const $ = id => document.getElementById(id);
+makeSnow(25);
+$('logo').innerHTML = santaLettersHTML() + '<br><span style="color:white">Bingo</span>';
+
+let playerId = localStorage.getItem(KEY);
+let state = null, lastCurrent = undefined, connected = false, lastClaimId = undefined, lastReview = null;
+let elfHold = null, elfBusy = false, elfLetterFor = null, tourChecked = false;
+const seenElf = new Set(JSON.parse(localStorage.getItem(KEY + ':elf') || '[]'));
+const seenResults = new Set(JSON.parse(localStorage.getItem(KEY + ':seen') || '[]'));
+
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('show', s.id === id)); }
+function message(txt) { $('msgText').innerHTML = txt; show('msgScreen'); }
+
+async function start() {
+  if (!CODE) return message('No game code in this link. Scan the QR code again!');
+  const games = await (await fetch('/api/games')).json().catch(() => []);
+  const g = games.find(x => x.code === CODE);
+  if (!g) { localStorage.removeItem(KEY); return message('🎄 That game doesn’t exist anymore.<br><br>Scan the QR code on the main screen again!'); }
+  if (playerId) return connect();
+  $('joinLead').innerHTML = `Joining <b>${esc(g.name)}</b><br>Type your name to get your board!`;
+  show('joinScreen');
+  setTimeout(() => $('nameInput').focus(), 200);
+}
+
+$('joinForm').onsubmit = async e => {
+  e.preventDefault();
+  $('joinErr').textContent = '';
+  try {
+    const r = await api('/api/join', { code: CODE, name: $('nameInput').value });
+    playerId = r.playerId; localStorage.setItem(KEY, playerId);
+    connect();
+  } catch (err) { $('joinErr').textContent = err.message; }
+};
+
+function connect() {
+  if (connected) return;
+  connected = true;
+  show('gameScreen');
+  live({ code: CODE, role: 'player', playerId }, render);
+}
+
+function render(s) {
+  if (s.gone) return message('🎄 This game has ended.<br>Thanks for playing!');
+  if (s.kicked) { localStorage.removeItem(KEY); location.reload(); return; }
+  state = s;
+  const me = s.me;
+  $('gifts').textContent = `🎁 ${me.gifts}`;
+  $('meName').textContent = me.name;
+  $('patLine').innerHTML = `${miniPattern(s.pattern.cells)} Win with: ${s.pattern.emoji} ${esc(s.pattern.name)}`;
+
+  // current call, top middle
+  if (s.current !== lastCurrent) {
+    const isNew = lastCurrent !== undefined && s.current;
+    $('callBall').innerHTML = ballHTML(s.current, isNew ? 'new' : '');
+    $('callLab').textContent = s.current ? labelOf(s.current) : 'Waiting…';
+    if (isNew && navigator.vibrate) navigator.vibrate(120);
+    lastCurrent = s.current;
+  }
+
+  // card
+  const card = $('card');
+  if (!card.dataset.round || card.dataset.round != s.round || card.children.length !== 30) {
+    card.dataset.round = s.round;
+    card.innerHTML = [...LETTERS].map((l, i) => `<div class="head c${i}">${l}</div>`).join('') +
+      me.card.map((n, i) => n === 0 ? `<div class="cell free">⭐<br>FREE</div>` : `<div class="cell" data-i="${i}">${n}</div>`).join('');
+  }
+  const marks = new Set(me.marks);
+  card.querySelectorAll('.cell[data-i]').forEach(el => {
+    const i = +el.dataset.i;
+    el.textContent = me.card[i];
+    el.classList.toggle('on', elfHold && elfHold.idx === i ? elfHold.wasOn : marks.has(i));
+  });
+  card.classList.toggle('locked', me.pendingClaim || me.blackout);
+
+  // banners
+  const c = s.claim;
+  // sound + buzz on every phone when someone hits SANTA BINGO or asks for a review
+  if (c && c.claimId !== lastClaimId && lastClaimId !== undefined && !c.isMe) { Sound.jingle(); if (navigator.vibrate) navigator.vibrate([80, 60, 80, 60, 200]); }
+  if (s.review && !lastReview && lastClaimId !== undefined) { Sound.ding(); if (navigator.vibrate) navigator.vibrate(150); }
+  lastClaimId = c ? c.claimId : null; lastReview = s.review;
+  const pb = $('pauseBanner');
+  if (c && !c.revealed) {
+    if (c.yelled === null) pb.innerHTML = c.isMe ? '📣 Your board is on the big screen!<br>Did you YELL “SANTA BINGO”? The game master is deciding…' : `⏸ Game paused — ${esc(c.name)} hit SANTA BINGO!`;
+    else pb.innerHTML = c.isMe ? '😬 Your board is on the big screen…<br>Everyone is checking it!' : `⏸ Game paused — checking ${esc(c.name)}’s SANTA BINGO!`;
+    pb.classList.add('show');
+  } else if (c && c.revealed) {
+    const r = c.verdict === 'forfeit' ? 'didn’t yell it 🤐 No gift!' : c.verdict === 'false' ? 'was a FALSE bingo 🤡' : 'got a real SANTA BINGO 🎁';
+    pb.innerHTML = c.isMe ? 'Results are in! Waiting for the host…' : `${esc(c.name)} ${r}`;
+    pb.classList.add('show');
+  } else if (s.review) {
+    pb.innerHTML = `📋 ${esc(s.review.name)} asked for a review!<br>Look at the big screen and tap anything you missed.`;
+    pb.classList.add('show');
+  } else pb.classList.remove('show');
+  $('outBanner').classList.toggle('show', me.blackout);
+
+  const btn = $('bingoBtn');
+  btn.disabled = me.blackout || me.pendingClaim || !s.drawnCount;
+  btn.textContent = me.blackout ? '⭐ Blacked out' : me.pendingClaim ? '⏳ Being checked…' : '🎅 SANTA BINGO!';
+
+  handleElf(s);
+
+  // first time ever on this phone: show the quick-start tour
+  if (!tourChecked) { tourChecked = true; if (!Tour.seen()) setTimeout(() => Tour.start(me.name), 700); }
+
+  // review button
+  const rb = $('reviewBtn');
+  rb.disabled = me.reviewsLeft <= 0 || !s.drawnCount || !!s.review || !!c;
+  rb.textContent = me.reviewsLeft > 0 ? `📋 Review calls (${me.reviewsLeft} left)` : '📋 Review used up';
+
+  // told the game master didn't hear a yell
+  if (me.notice && !seenResults.has(me.notice.id)) {
+    seenResults.add(me.notice.id);
+    localStorage.setItem(KEY + ':seen', JSON.stringify([...seenResults].slice(-30)));
+    showResult(me.notice);
+  }
+
+  // my result
+  if (c && c.isMe && c.revealed && !seenResults.has(c.claimId)) {
+    seenResults.add(c.claimId);
+    localStorage.setItem(KEY + ':seen', JSON.stringify([...seenResults].slice(-30)));
+    showResult(c);
+  }
+}
+
+function showResult(c) {
+  if (c.verdict === 'forfeit') {
+    $('resEmoji').textContent = '🤐';
+    $('resTitle').textContent = 'You didn’t yell it!';
+    $('resText').textContent = 'No “SANTA BINGO!” out loud = no gift and no steal this time. Keep playing!';
+  } else if (c.verdict === 'blackout') {
+    $('resEmoji').textContent = '⭐🎁⭐';
+    $('resTitle').textContent = 'BLACKOUT!';
+    $('resText').textContent = 'Go pick your gift! Your board is full, so this is your last gift exchange.';
+    confetti();
+  } else if (c.verdict === 'bingo') {
+    $('resEmoji').textContent = '🎁';
+    $('resTitle').textContent = 'Real SANTA BINGO!';
+    $('resText').textContent = c.wrong ? `Go pick a gift! (But everyone saw your ${c.wrong} wrong space${c.wrong > 1 ? 's' : ''} 👀)` : 'Go pick a gift! Keep playing for more!';
+    confetti();
+  } else {
+    $('resEmoji').textContent = c.wrong ? '🤡' : '🙈';
+    $('resTitle').textContent = c.wrong ? 'FALSE BINGO!' : 'Not a bingo yet!';
+    $('resText').textContent = c.wrong ? (c.roast || "How embarrassing, you don't know how to read!") : `Everything you marked was called, but you don’t have the ${state.pattern.name} yet.`;
+  }
+  if (navigator.vibrate) navigator.vibrate(c.verdict === 'false' ? [300, 100, 300] : [100, 60, 100, 60, 300]);
+  $('resultModal').classList.add('show');
+}
+// ---------- naughty elf ----------
+function handleElf(s) {
+  const elf = s.elf;
+  const ev = elf && elf.event;
+  if (ev && !seenElf.has(ev.id) && !elfBusy) {
+    seenElf.add(ev.id);
+    localStorage.setItem(KEY + ':elf', JSON.stringify([...seenElf].slice(-30)));
+    elfBusy = true;
+    elfHold = ev.idx === null ? null : { idx: ev.idx, wasOn: ev.action === 'steal' };
+    render(state); // keep showing the old space until the elf gets there
+    elfAnimate($('card'), ev, () => { elfHold = null; render(state); }).then(() => { elfBusy = false; render(state); });
+    return;
+  }
+  if (elf && elf.holderIsMe && !elfBusy && ev) {
+    if (elfLetterFor !== ev.id) { elfLetterFor = ev.id; $('elfLetter').innerHTML = elfLetter(ev, s.me.name); $('elfModal').querySelector('.box').scrollTop = 0; }
+    $('elfTargets').innerHTML = elf.targets.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<button class="btn" data-id="${t.id}">${esc(t.name)}</button>`).join('') +
+      `<button class="btn gold rand" data-id="random">🎲 Surprise me (random)</button>`;
+    $('elfModal').classList.add('show');
+  } else if (!elfBusy) {
+    $('elfModal').classList.remove('show'); elfLetterFor = null;
+  }
+}
+$('elfTargets').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-id]');
+  if (!b) return;
+  const name = b.dataset.id === 'random' ? 'someone random' : b.textContent;
+  $('elfTargets').querySelectorAll('button').forEach(x => x.disabled = true);
+  try {
+    await api('/api/elf/send', { code: CODE, playerId, targetId: b.dataset.id });
+    $('elfModal').classList.remove('show');
+    toast(`🧝 The elf is sneaking off to ${name}!`);
+  } catch (err) { toast(err.message); $('elfTargets').querySelectorAll('button').forEach(x => x.disabled = false); }
+});
+
+$('reviewBtn').onclick = async () => {
+  if (!confirm('You only get 1 review this round. Pause the game and put every called number on the big screen for 15 seconds?')) return;
+  try { await api('/api/review', { code: CODE, playerId }); }
+  catch (err) { toast(err.message); }
+};
+$('resOk').onclick = () => $('resultModal').classList.remove('show');
+$('helpBtn').onclick = () => Tour.start(state && state.me ? state.me.name : '');
+
+// tap to mark (any space can be marked — even wrong ones!)
+$('card').addEventListener('click', e => {
+  const el = e.target.closest('.cell[data-i]');
+  if (!el || !state || state.me.pendingClaim || state.me.blackout) return;
+  el.classList.toggle('on');
+  api('/api/mark', { code: CODE, playerId, idx: +el.dataset.i }).catch(err => toast(err.message));
+});
+
+$('bingoBtn').onclick = async () => {
+  const btn = $('bingoBtn');
+  if (btn.disabled) return;
+  btn.disabled = true; btn.textContent = '📣 SANTA BINGO!';
+  try { await api('/api/claim', { code: CODE, playerId }); }
+  catch (err) { toast(err.message); btn.disabled = false; }
+};
+
+// keep the phone screen awake + allow sounds (phones need one tap first)
+const noSleep = window.NoSleep ? new NoSleep() : null;
+let rewake = true;
+function wake() {
+  Sound.unlock();
+  if (!noSleep || !rewake) return;
+  rewake = false;
+  try { if (noSleep.isEnabled) noSleep.disable(); const p = noSleep.enable(); if (p && p.catch) p.catch(() => {}); } catch {}
+}
+// coming back to the page (after switching apps) needs one more tap to stay awake
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') rewake = true; });
+['click', 'touchend'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
+
+start();
+</script>
+</body>
+</html>

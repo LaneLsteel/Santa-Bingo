@@ -1,0 +1,9 @@
+# Render free-plan setup for Santa Bingo (used by Render's "New > Blueprint")
+services:
+  - type: web
+    name: santa-bingo
+    runtime: node
+    plan: free
+    buildCommand: npm install --no-audit --no-fund
+    startCommand: node server.js
+    healthCheckPath: /api/ping

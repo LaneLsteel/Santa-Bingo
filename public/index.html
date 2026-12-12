@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Santa Bingo</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  main { position: relative; z-index: 1; max-width: 820px; margin: 0 auto; padding: 40px 20px; }
+  h1 { font-family: var(--title); font-size: clamp(56px, 10vw, 110px); margin: 0; text-align: center; line-height: 1; text-shadow: 0 6px 0 rgba(0,0,0,.3); }
+  .sub { text-align: center; opacity: .85; font-size: 20px; margin: 6px 0 30px; }
+  .create { display: flex; gap: 12px; padding: 18px; }
+  .create input { flex: 1; }
+  .games { margin-top: 26px; display: grid; gap: 14px; }
+  .game { display: flex; align-items: center; gap: 16px; padding: 16px 20px; }
+  .game .info { flex: 1; }
+  .game .nm { font-size: 24px; font-weight: 900; }
+  .game .meta { opacity: .75; }
+  .code { font-family: monospace; font-size: 22px; background: rgba(0,0,0,.3); padding: 4px 10px; border-radius: 8px; letter-spacing: 3px; }
+  .empty { text-align: center; opacity: .7; padding: 30px; }
+  .how { margin-top: 36px; padding: 18px 24px; line-height: 1.55; }
+  .rmodal { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; padding: 20px; }
+  .rmodal.show { display: flex; }
+  .rmodal .box { background: var(--snow); color: var(--ink); border-radius: 20px; padding: 22px; width: min(640px, 100%); border: 5px solid var(--gold); }
+  .rmodal h2 { font-family: var(--title); color: var(--red); margin: 0 0 6px; font-size: 36px; }
+  .rmodal textarea { width: 100%; height: 260px; font: inherit; font-size: 16px; padding: 12px; border-radius: 12px; border: 2px solid #d6cdb4; resize: vertical; }
+  .rmodal .note { font-size: 14px; color: #555; margin: 6px 0 10px; line-height: 1.4; }
+  .rmodal .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
+  .rmodal .btn.ghost { color: var(--ink); background: #e9e2cf; }
+  .how h3 { margin: 0 0 6px; font-family: var(--title); font-size: 28px; color: var(--gold); }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="logo"></h1>
+  <div class="sub">🎅 The festive bingo for your white elephant gift exchange 🎁</div>
+
+  <form class="panel create" id="createForm">
+    <input type="text" id="gameName" placeholder="Name your game (e.g. Living Room)" maxlength="40">
+    <button class="btn" type="submit">Start a new game</button>
+  </form>
+
+  <div class="games" id="games"></div>
+
+  <div class="panel how">
+    <h3>How it works</h3>
+    1. Start a game and open its <b>main screen</b> on your TV or laptop.<br>
+    2. Guests scan the QR code with their phone camera (they need to be on the same Wi-Fi as this computer).<br>
+    3. Press <b>DRAW</b>. Guests tap the numbers on their phone board.<br>
+    4. When someone has 5 in a row, they yell <b>“SANTA BINGO!”</b> and tap the button. Their board gets checked in front of everyone.<br>
+    5. Every real bingo = pick a gift 🎁. Once your board is completely blacked out, you can’t exchange gifts anymore.<br>
+    You can run several games at once — each has its own QR code.
+  </div>
+</main>
+<div class="rmodal" id="roastModal">
+  <div class="box">
+    <h2>✏️ Your roast lines</h2>
+    <div class="note" id="roastFor"></div>
+    <div class="note">One roast per line. Type <b>{name}</b> and it becomes the person's name, e.g.
+      <i>“{name}, put the eggnog down and read the board!”</i><br>
+      Leave it empty to use the built-in roasts. Nobody sees these until someone gets caught 😈</div>
+    <textarea id="roastText" placeholder="How embarrassing, you don't know how to read!"></textarea>
+    <div class="row">
+      <button class="btn ghost" onclick="document.getElementById('roastModal').classList.remove('show')">Cancel</button>
+      <button class="btn green" id="roastSave">Save roasts</button>
+    </div>
+  </div>
+</div>
+<script src="/common.js"></script>
+<script>
+  makeSnow();
+  document.getElementById('logo').innerHTML = santaLettersHTML() + ' <span style="color:white">Bingo</span>';
+
+  let gameNames = {};
+  async function load() {
+    const list = await (await fetch('/api/games')).json();
+    gameNames = Object.fromEntries(list.map(g => [g.code, g.name]));
+    const box = document.getElementById('games');
+    if (!list.length) { box.innerHTML = '<div class="panel empty">No games yet — start one above! 🎄</div>'; return; }
+    box.innerHTML = list.map(g => `
+      <div class="panel game">
+        <div class="info">
+          <div class="nm">${esc(g.name)}</div>
+          <div class="meta">${g.players} player${g.players === 1 ? '' : 's'} · ${g.drawn} ball${g.drawn === 1 ? '' : 's'} drawn</div>
+        </div>
+        <span class="code">${g.code}</span>
+        <a class="btn green" href="/host/${g.code}" style="text-decoration:none">Open main screen</a>
+        <button class="btn ghost small" onclick="editRoasts('${g.code}')" title="Write your own roast lines (secret!)">✏️ Roasts</button>
+        <button class="btn ghost small" onclick="del('${g.code}')">Delete</button>
+      </div>`).join('');
+  }
+  async function del(code, name = gameNames[code] || code) {
+    if (!confirm(`Delete the game "${name}"? Everyone in it will be kicked out.`)) return;
+    await api('/api/games/delete', { code });
+    load();
+  }
+  let roastCode = null;
+  async function editRoasts(code, name = gameNames[code] || code) {
+    roastCode = code;
+    const r = await api('/api/games/roasts', { code });
+    document.getElementById('roastFor').innerHTML = `For the game <b>${esc(name)}</b>.`;
+    document.getElementById('roastText').value = r.roasts.join('\n');
+    document.getElementById('roastText').placeholder = r.defaults.join('\n');
+    document.getElementById('roastModal').classList.add('show');
+  }
+  document.getElementById('roastSave').onclick = async () => {
+    const roasts = document.getElementById('roastText').value.split('\n').map(x => x.trim()).filter(Boolean);
+    await api('/api/games/roasts', { code: roastCode, roasts });
+    document.getElementById('roastModal').classList.remove('show');
+    toast(roasts.length ? `Saved ${roasts.length} roast${roasts.length > 1 ? 's' : ''} 😈` : 'Using the built-in roasts');
+  };
+  document.getElementById('createForm').onsubmit = async e => {
+    e.preventDefault();
+    const { code } = await api('/api/games', { name: document.getElementById('gameName').value.trim() });
+    location.href = '/host/' + code;
+  };
+  load();
+  setInterval(load, 5000);
+</script>
+</body>
+</html>
