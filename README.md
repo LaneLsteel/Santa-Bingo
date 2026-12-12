@@ -38,6 +38,8 @@ guests join by scanning a QR code with their phones.
   **Microsoft Edge** (it has free "Natural" voices like Guy and Aria); Start Santa Bingo.bat opens Edge for you.
 - **New round** lets you pick how to win: Any line, Four corners, Big X, Candy cane, Christmas tree or
   Picture frame. The pattern shows on the main screen and every phone.
+  To change how to win in the middle of a round, use the **Win:** dropdown at the top of the main screen, then
+  press **Apply** (it only shows once you pick something new). Boards and called balls stay; phones get a heads-up.
 - **✏️ Roasts** (on the home page, next to each game, so the TV never shows them): write your own roast lines.
   Type {name} to put the person's name in, e.g. "{name}, put the eggnog down and read the board!"
   There are 148 built-in roasts, and no roast is ever used twice in the same game (yours are used first).

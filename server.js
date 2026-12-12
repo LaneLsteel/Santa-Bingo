@@ -709,6 +709,22 @@ const routes = {
     json(res, 200, { ok: true });
   },
 
+  // change how to win in the middle of a round (boards and called numbers stay)
+  'POST /api/host/pattern': async (req, res) => {
+    const { code, pattern } = await readBody(req);
+    const g = G(code);
+    if (!g) return json(res, 404, {});
+    if (!PATTERNS[pattern]) return json(res, 400, { error: 'Pick a pattern' });
+    if (g.claims.length) return json(res, 409, { error: 'Finish the SANTA BINGO check first!' });
+    if (g.pattern !== pattern) {
+      g.pattern = pattern;
+      // wins are counted per pattern, so everyone starts fresh on the new one
+      for (const p of Object.values(g.players)) p.usedLines = [];
+    }
+    broadcast(code);
+    json(res, 200, { ok: true });
+  },
+
   'POST /api/host/newround': async (req, res) => {
     const { code, keepGifts, pattern } = await readBody(req);
     const g = G(code);

@@ -157,6 +157,10 @@
   .verify.asking .yellask .btn { font-size: 3.6vh; padding: 2vh 3vw; }
   .patchip { font-weight: 900; font-size: 2.2vh; color: var(--gold); display: flex; align-items: center; gap: 8px; margin: .4vh 0; }
   .patchip .mini { font-size: 2.2vh; }
+  #patSel { font: inherit; font-size: 2vh; color: var(--gold); background: rgba(0,0,0,.35); border: 2px solid rgba(255,215,0,.5); border-radius: 10px; padding: .3vh .6vw; cursor: pointer; }
+  #patSel option { color: #222; background: white; }
+  #patApply { font-size: 2.2vh; font-weight: 900; padding: .5vh 1.2vw; margin-left: 6px; animation: napApply .25s ease-out; }
+  @keyframes napApply { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   .roundbox { padding: 3vh 3vw; text-align: center; width: min(1000px, 90vw); }
   .roundbox h2 { font-family: var(--title); font-size: 6vh; margin: 0 0 2vh; line-height: 1; }
   .pats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4vh; margin-bottom: 2vh; }
@@ -223,7 +227,7 @@
     <h1 id="logo"></h1>
     <div>
       <div class="gname" id="gname"></div>
-      <div class="patchip" id="patChip"></div>
+      <div class="patchip"><span id="patMini"></span> Win: <select id="patSel" title="How to win"></select><button class="btn green small" id="patApply" style="display:none">Apply</button></div>
       <a class="home" href="/">← all games</a>
     </div>
     <div class="spacer"></div>
@@ -386,6 +390,7 @@ makeSnow(30);
 $('logo').innerHTML = santaLettersHTML() + ' <span style="color:white">Bingo</span>';
 document.querySelector('#joinOverlay h2').innerHTML = 'Scan to play<br>' + santaLettersHTML() + ' Bingo';
 
+let patDirty = false;
 let state = null, shownCurrent = undefined, joinUrl = '', joinOpenedOnce = false;
 
 // ---------- join address / QR ----------
@@ -434,7 +439,13 @@ function render(s) {
   const prev = state; state = s;
   $('gname').textContent = s.name + (s.round > 1 ? ` · Round ${s.round}` : '');
   renderElf(s);
-  $('patChip').innerHTML = `${miniPattern(s.pattern.cells)} Win: ${s.pattern.emoji} ${esc(s.pattern.name)}`;
+  // how-to-win dropdown: the Apply button only shows once you pick something different
+  const sel = $('patSel');
+  if (!sel.options.length) sel.innerHTML = s.patterns.map(pt => `<option value="${pt.key}">${pt.emoji} ${esc(pt.name)}</option>`).join('');
+  if (!patDirty) sel.value = s.pattern.key;
+  const showing = state.patterns.find(p => p.key === sel.value) || s.pattern;
+  $('patMini').innerHTML = miniPattern(showing.cells);
+  $('patApply').style.display = sel.value !== s.pattern.key ? 'inline-block' : 'none';
   document.title = `${s.name} — Santa Bingo`;
   $('count').textContent = `${s.drawn.length} / 75 drawn`;
   const drawnSet = new Set(s.drawn);
@@ -743,6 +754,27 @@ setInterval(() => {
   const left = Math.max(0, Math.ceil((reviewUntil - Date.now()) / 1000));
   $('reviewLeft').textContent = `⏸ Game paused — tap any number you missed! Closing in ${left}s…`;
 }, 250);
+
+// ---------- change how to win ----------
+$('patSel').onchange = () => {
+  patDirty = $('patSel').value !== state.pattern.key;
+  const pt = state.patterns.find(p => p.key === $('patSel').value);
+  $('patMini').innerHTML = miniPattern(pt.cells);
+  $('patApply').style.display = patDirty ? 'inline-block' : 'none';
+};
+$('patApply').onclick = async () => {
+  const key = $('patSel').value;
+  $('patApply').disabled = true;
+  try {
+    await api('/api/host/pattern', { code: CODE, pattern: key });
+    patDirty = false;
+    const pt = state.patterns.find(p => p.key === key);
+    Sound.unlock(); Sound.ding();
+    Voice.say(`Listen up! New way to win: ${pt.name}!`);
+    toast(`${pt.emoji} Now playing: ${pt.name}`);
+  } catch (e) { toast(e.message); }
+  $('patApply').disabled = false;
+};
 
 // ---------- naughty elf ----------
 let lastElfEvent, lastNap, elfLine = Promise.resolve();

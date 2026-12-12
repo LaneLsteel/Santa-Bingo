@@ -85,6 +85,8 @@
     background: rgba(170, 220, 255, .55); border-radius: 14px; backdrop-filter: blur(2px); color: #08406b; font-weight: 900; font-size: 22px; text-align: center; text-shadow: 0 1px 0 white; }
   #freeze.show { display: flex; }
   #freeze b { font-size: 56px; }
+  #patLine.flash { animation: patflash .5s ease-in-out 3; }
+  @keyframes patflash { 50% { background: var(--gold); color: #222; transform: scale(1.06); } }
   #card .cell.elfwiggle { animation: elfshake .1s linear infinite; }
   .elfpuff { position: fixed; z-index: 71; font-size: 40px; pointer-events: none; animation: puff .9s ease-out forwards; }
   @keyframes puff { from { transform: scale(.3); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
@@ -220,6 +222,7 @@ $('logo').innerHTML = santaLettersHTML() + '<br><span style="color:white">Bingo<
 
 let playerId = localStorage.getItem(KEY);
 let state = null, lastCurrent = undefined, connected = false, lastClaimId = undefined, lastReview = null;
+let lastPat = null;
 let elfHold = null, elfBusy = false, elfLetterFor = null, tourChecked = false;
 const seenElf = new Set(JSON.parse(localStorage.getItem(KEY + ':elf') || '[]'));
 const seenResults = new Set(JSON.parse(localStorage.getItem(KEY + ':seen') || '[]'));
@@ -346,6 +349,14 @@ function render(s) {
   const faceKey = `${me.photoV}|${me.doodles.join(',')}`;
   if ($('meFaceImg').dataset.k !== faceKey) { $('meFaceImg').dataset.k = faceKey; $('meFaceImg').innerHTML = faceHTML(me, { size: '34px', doodles: [] }); } // your own phone never shows the elf's doodles
   $('patLine').innerHTML = `${miniPattern(s.pattern.cells)} Win with: ${s.pattern.emoji} ${esc(s.pattern.name)}`;
+  // the game master switched how to win in the middle of the round
+  const patKey = s.round + ':' + s.pattern.key;
+  if (lastPat && lastPat !== patKey && lastPat.split(':')[0] === String(s.round)) {
+    toast(`🔔 New way to win: ${s.pattern.emoji} ${s.pattern.name}!`);
+    Sound.ding(); if (navigator.vibrate) navigator.vibrate([100, 60, 100]);
+    $('patLine').classList.remove('flash'); void $('patLine').offsetWidth; $('patLine').classList.add('flash');
+  }
+  lastPat = patKey;
 
   // current call, top middle
   if (s.current !== lastCurrent) {
