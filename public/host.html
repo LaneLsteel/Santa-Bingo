@@ -14,7 +14,7 @@
   header .spacer { flex: 1; }
   header a.home { color: white; opacity: .6; font-weight: 800; text-decoration: none; font-size: 15px; }
   .joinchip { display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; cursor: pointer; }
-  .joinchip img { width: 8vh; height: 8vh; border-radius: 8px; background: white; }
+  .joinchip > img { width: 8vh; height: 8vh; border-radius: 8px; background: white; }
   .joinchip .t { font-size: 1.7vh; line-height: 1.25; }
   .joinchip .t b { font-size: 2.3vh; color: var(--gold); }
 
@@ -111,15 +111,15 @@
   .overlay { position: fixed; inset: 0; z-index: 40; background: rgba(3,20,14,.86); display: none; align-items: center; justify-content: center; backdrop-filter: blur(6px); }
   .overlay.show { display: flex; }
   .joinbox { text-align: center; padding: 3vh 4vw; display: flex; gap: 4vw; align-items: center; }
-  .joinbox img { width: min(55vh, 40vw); height: min(55vh, 40vw); background: white; border-radius: 20px; padding: 12px; }
+  .joinbox > img { width: min(55vh, 40vw); height: min(55vh, 40vw); background: white; border-radius: 20px; padding: 12px; }
   .joinbox h2 { font-family: var(--title); font-size: 7vh; margin: 0 0 2vh; line-height: 1; }
   .joinbox .url { font-size: 3vh; font-weight: 900; color: var(--gold); word-break: break-all; }
   .joinbox .hint { opacity: .8; font-size: 2.2vh; margin: 1.6vh 0; max-width: 34vw; }
   .joinbox select { font: inherit; padding: 6px; border-radius: 8px; }
   .joined { margin: 2vh 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 36vw; max-height: 30vh; overflow-y: auto; }
-  .joined.many span { padding: 3px 8px; font-size: 1.5vh; }
+  .joined.many > span { padding: 3px 8px; font-size: 1.5vh; }
   .joincount { font-weight: 900; color: var(--gold); font-size: 2.6vh; margin-top: 1vh; }
-  .joined span { background: rgba(255,255,255,.14); padding: 6px 12px; border-radius: 99px; font-weight: 800; }
+  .joined > span { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.14); padding: 6px 12px; border-radius: 99px; font-weight: 800; }
 
   /* verification */
   .verify { flex-direction: column; gap: 2vh; }
@@ -213,6 +213,7 @@
 .elfscene .ft { font-size: 3.4vh; font-weight: 900; color: #c8102e; margin-top: 1.5vh; min-height: 4vh; opacity: 0; animation: ftIn .4s ease-out 2.4s forwards; }
 .elfscene .art { position: relative; width: 38vh; height: 38vh; margin: 0 auto; }
 .elfscene .art .face img, .elfscene .art .face .initial { border: 6px solid #2a9d4a; }
+.elfscene .art .face .initial { font-size: 20vh; }
 .elfscene .pen { position: absolute; font-size: 9vh; left: 50%; top: 40%; animation: scribble 2.3s ease-in-out .3s both; filter: drop-shadow(0 4px 4px rgba(0,0,0,.4)); }
 @keyframes sceneIn { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 @keyframes ftIn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
@@ -435,7 +436,14 @@ buildBoard();
 
 // ---------- render ----------
 function render(s) {
-  if (s.gone) { auto = false; document.body.innerHTML = '<h1 style="text-align:center;margin-top:30vh;padding:0 5vw">This game isn’t there anymore.<br><small style="font-size:.55em;opacity:.8">It was deleted, or the online server went to sleep and reset.</small><br><a href="/" style="color:gold">Start a new game</a></h1>'; return; }
+  if (s.gone) {
+    // stop every timer, the music and the voice: nothing on this page is needed any more
+    auto = false;
+    const last = setTimeout(() => {}); for (let i = 0; i <= last; i++) { clearTimeout(i); clearInterval(i); }
+    try { Music.on = false; Music.duckWhen = () => false; if (Music.master) Music.master.gain.value = 0; speechSynthesis.cancel(); } catch {}
+    document.body.innerHTML = '<h1 style="text-align:center;margin-top:30vh;padding:0 5vw">This game isn’t there anymore.<br><small style="font-size:.55em;opacity:.8">It was deleted, or the online server went to sleep and reset.</small><br><a href="/" style="color:gold">Start a new game</a></h1>';
+    return;
+  }
   const prev = state; state = s;
   $('gname').textContent = s.name + (s.round > 1 ? ` · Round ${s.round}` : '');
   renderElf(s);
@@ -569,7 +577,7 @@ async function runVerify(c, queued) {
   $('vcard').style.display = stage === 'ask' ? 'none' : '';
   $('verify').classList.toggle('asking', stage === 'ask');
   if (stage === 'ask') {
-    $('vtitle').innerHTML = `📣 ${esc(c.name)} hit ${santaLettersHTML()} Bingo!`;
+    $('vtitle').innerHTML = faceOf(c.playerId, '1.3em') + `📣 ${esc(c.name)} hit ${santaLettersHTML()} Bingo!`;
     $('yellName').textContent = c.name;
     $('yellAsk').style.display = 'block';
     $('skipBtn').style.display = 'none';
@@ -577,7 +585,7 @@ async function runVerify(c, queued) {
     return;
   }
   if (stage === 'forfeit') {
-    $('vtitle').innerHTML = `🤐 ${esc(c.name)} didn’t yell it!`;
+    $('vtitle').innerHTML = faceOf(c.playerId, '1.3em') + `🤐 ${esc(c.name)} didn’t yell it!`;
     $('skipBtn').style.display = 'none';
     const v = $('verdict');
     v.className = 'verdict bad';
