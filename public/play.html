@@ -53,6 +53,24 @@
   #card .cell.on { background: var(--red); color: white; border-color: var(--red-dark); box-shadow: inset 0 -4px 0 rgba(0,0,0,.2); }
   #card .cell.on::before { content: ''; position: absolute; inset: 14%; border-radius: 50%; border: 3px solid rgba(255,255,255,.55); }
   #card.locked { filter: saturate(.7); pointer-events: none; }
+  /* kid helper: called numbers glow until you tap them */
+  #card .cell.callme { background: #fff6c8; box-shadow: 0 0 0 3px var(--gold), 0 0 16px 4px rgba(245,197,66,.85); animation: callme 1.1s ease-in-out infinite; z-index: 1; }
+  #card .cell.callme.newest { animation: callmeNew .7s ease-in-out infinite; }
+  #card .cell.callme::after { content: '👆'; position: absolute; right: -2px; bottom: -6px; font-size: .55em; animation: tapme 1.1s ease-in-out infinite; }
+  @keyframes callme { 50% { box-shadow: 0 0 0 3px var(--gold), 0 0 26px 10px rgba(245,197,66,.95); transform: scale(1.05); } }
+  @keyframes callmeNew { 50% { box-shadow: 0 0 0 4px #fff, 0 0 30px 12px rgba(245,197,66,1); transform: scale(1.12); } }
+  @keyframes tapme { 50% { transform: translateY(-5px); } }
+  #card .cell.nope { animation: nope .4s; background: #e9e2cf; }
+  @keyframes nope { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+  #bingoBtn.ready { background: linear-gradient(180deg, #ffe27a, var(--gold)); color: #7a1020; animation: ready .8s ease-in-out infinite; box-shadow: 0 7px 0 #a8811a, 0 0 40px rgba(245,197,66,.95); }
+  @keyframes ready { 50% { transform: scale(1.05) rotate(-1deg); } }
+  #bingoBtn.waitgift { background: #555; box-shadow: none; font-size: 20px; font-family: inherit; }
+  .helper { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; font-weight: 800; font-size: 16px; }
+  .helper .sw { position: relative; width: 52px; height: 30px; border-radius: 99px; background: rgba(255,255,255,.25); border: 0; cursor: pointer; transition: background .2s; }
+  .helper .sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: white; transition: left .2s; }
+  .helper .sw.on { background: #2a9d4a; } .helper .sw.on::after { left: 25px; }
+  .helper .locked { opacity: .85; font-size: 14px; }
+  body.kids #card { font-size: clamp(22px, 8vw, 36px); }
 
   #bingoBtn { width: 100%; margin-top: 14px; font-size: 34px; padding: 16px; border-radius: 22px; font-family: var(--title); letter-spacing: 1px;
     background: linear-gradient(180deg, #ff3b4f, var(--red)); box-shadow: 0 7px 0 var(--red-dark), 0 0 30px rgba(255,59,79,.45); }
@@ -166,7 +184,8 @@
   <div style="position:relative"><div class="card" id="card"></div><div id="freeze"></div></div>
   <button class="btn" id="bingoBtn">🎅 SANTA BINGO!</button>
   <button class="btn ghost" id="reviewBtn">📋 Review calls</button>
-  <div class="tip">Tap a space when its number is called. Tap again to un-mark it.</div>
+  <div class="helper" id="helperRow"><span>🧒 Kid helper</span><button class="sw" id="helperSw" type="button" aria-label="Kid helper on or off"></button><span class="locked" id="helperLocked"></span></div>
+  <div class="tip" id="tipLine">Tap a space when its number is called. Tap again to un-mark it.</div>
   <button class="btn ghost small" id="helpBtn" type="button">❓ How to play</button>
 </div>
 
@@ -194,7 +213,7 @@
     <div class="sendbox">
       <h3>Who gets the elf next? 😈</h3>
       <div class="targets" id="elfTargets"></div>
-      <button class="btn ghost" id="elfSleep" style="margin-top:12px;width:100%;font-size:16px;color:#1f7a3f;border-color:#1f7a3f">😴 Put him to sleep instead<br><small>(no one gets him… but you get a random penalty!)</small></button>
+      <button class="btn ghost" id="elfSleep" style="margin-top:12px;width:100%;font-size:16px;color:#1f7a3f;border-color:#1f7a3f">📚 Put the elf on the shelf<br><small>(no one gets him… but you get a random penalty!)</small></button>
     </div>
   </div>
 </div>
@@ -223,7 +242,10 @@ $('logo').innerHTML = santaLettersHTML() + '<br><span style="color:white">Bingo<
 let playerId = localStorage.getItem(KEY);
 let state = null, lastCurrent = undefined, connected = false, lastClaimId = undefined, lastReview = null;
 let lastPat = null;
-let elfHold = null, elfBusy = false, elfLetterFor = null, tourChecked = false;
+let elfHold = null, elfBusy = false, elfLetterFor = null, tourChecked = false, wasReady = false;
+// kid helper: on when the main screen turns on Kids mode, or when this phone switches it on
+let helperMine = localStorage.getItem('santaBingoKidHelper') === 'on';
+const helperOn = () => !!(state && (state.kids || helperMine));
 const seenElf = new Set(JSON.parse(localStorage.getItem(KEY + ':elf') || '[]'));
 const seenResults = new Set(JSON.parse(localStorage.getItem(KEY + ':seen') || '[]'));
 
@@ -375,11 +397,22 @@ function render(s) {
       me.card.map((n, i) => n === 0 ? `<div class="cell free">⭐<br>FREE</div>` : `<div class="cell" data-i="${i}">${n}</div>`).join('');
   }
   const marks = new Set(me.marks);
+  const called = new Set(s.drawn || []), help = helperOn();
   card.querySelectorAll('.cell[data-i]').forEach(el => {
     const i = +el.dataset.i;
     el.textContent = me.card[i];
-    el.classList.toggle('on', elfHold && elfHold.idx === i ? elfHold.wasOn : marks.has(i));
+    const on = elfHold && elfHold.idx === i ? elfHold.wasOn : marks.has(i);
+    el.classList.toggle('on', on);
+    // kid helper: called numbers you haven't tapped yet glow and bounce
+    const glow = help && !on && called.has(me.card[i]) && !me.blackout;
+    el.classList.toggle('callme', glow);
+    el.classList.toggle('newest', glow && me.card[i] === s.current);
   });
+  document.body.classList.toggle('kids', !!s.kids);
+  $('helperSw').classList.toggle('on', help);
+  $('helperSw').style.display = s.kids ? 'none' : '';
+  $('helperLocked').textContent = s.kids ? 'ON for everyone ✨' : '';
+  $('tipLine').textContent = help ? 'Glowing numbers were called! Tap them to mark them. ✨' : 'Tap a space when its number is called. Tap again to un-mark it.';
   card.classList.toggle('locked', me.pendingClaim || me.blackout);
 
   // banners
@@ -394,7 +427,7 @@ function render(s) {
     else pb.innerHTML = c.isMe ? '😬 Your board is on the big screen…<br>Everyone is checking it!' : `⏸ Game paused — checking ${esc(c.name)}’s SANTA BINGO!`;
     pb.classList.add('show');
   } else if (c && c.revealed) {
-    const r = c.verdict === 'forfeit' ? 'didn’t yell it 🤐 No gift!' : c.verdict === 'false' ? 'was a FALSE bingo 🤡' : 'got a real SANTA BINGO 🎁';
+    const r = c.verdict === 'forfeit' ? (s.kids ? 'forgot to yell it! 🤐' : 'didn’t yell it 🤐 No gift!') : c.verdict === 'false' ? (s.kids ? 'isn’t quite there yet ⭐' : 'was a FALSE bingo 🤡') : 'got a real SANTA BINGO 🎁';
     pb.innerHTML = c.isMe ? 'Results are in! Waiting for the host…' : `${esc(c.name)} ${r}`;
     pb.classList.add('show');
   } else if (s.review) {
@@ -404,8 +437,14 @@ function render(s) {
   $('outBanner').classList.toggle('show', me.blackout);
 
   const btn = $('bingoBtn');
-  btn.disabled = me.blackout || me.pendingClaim || !s.drawnCount;
-  btn.textContent = me.blackout ? '⭐ Blacked out' : me.pendingClaim ? '⏳ Being checked…' : '🎅 SANTA BINGO!';
+  btn.disabled = me.blackout || me.pendingClaim || !s.drawnCount || s.giftWait;
+  // kid helper: the button lights up when they really have it
+  const ready = help && s.readyToWin && !btn.disabled;
+  btn.classList.toggle('ready', ready);
+  btn.classList.toggle('waitgift', !!s.giftWait && !me.blackout && !me.pendingClaim);
+  btn.textContent = me.blackout ? '⭐ Blacked out' : me.pendingClaim ? '⏳ Being checked…' : s.giftWait ? '🎁 You got a gift! Cheer on your friends!' : ready ? '🎅 YOU GOT IT! Yell SANTA BINGO & tap!' : '🎅 SANTA BINGO!';
+  if (ready && !wasReady) { Sound.fanfare(); if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 300]); }
+  wasReady = ready;
 
   handleElf(s);
 
@@ -433,7 +472,16 @@ function render(s) {
 }
 
 function showResult(c) {
-  if (c.verdict === 'forfeit') {
+  const kids = state && state.kids;
+  if (c.verdict === 'forfeit' && kids) {
+    $('resEmoji').textContent = '📣';
+    $('resTitle').textContent = 'Don’t forget to YELL!';
+    $('resText').textContent = 'Next time shout “SANTA BINGO!” really loud before you tap the button. Keep playing!';
+  } else if (c.verdict === 'false' && kids) {
+    $('resEmoji').textContent = '⭐';
+    $('resTitle').textContent = 'Not yet!';
+    $('resText').textContent = c.roast || 'Good try! Keep listening for your numbers, you’re getting close!';
+  } else if (c.verdict === 'forfeit') {
     $('resEmoji').textContent = '🤐';
     $('resTitle').textContent = 'You didn’t yell it!';
     $('resText').textContent = 'No “SANTA BINGO!” out loud = no gift and no steal this time. Keep playing!';
@@ -456,7 +504,7 @@ function showResult(c) {
   $('resultModal').classList.add('show');
 }
 // ---------- naughty elf ----------
-// sleeping-elf penalties on this phone
+// elf-on-the-shelf penalties on this phone
 let frozenUntil = 0, napShown = null;
 setInterval(() => {
   const left = Math.ceil((frozenUntil - Date.now()) / 1000);
@@ -471,8 +519,8 @@ function handleNap(s) {
   if (!nap || seenElf.has(nap.id)) return;
   seenElf.add(nap.id); localStorage.setItem(KEY + ':elf', JSON.stringify([...seenElf].slice(-30)));
   $('elfModal').classList.remove('show');
-  $('resEmoji').textContent = '😴🧝💤';
-  $('resTitle').textContent = 'The elf is asleep… but you pay the price!';
+  $('resEmoji').textContent = '🧝📚';
+  $('resTitle').textContent = s.kids ? 'The elf is on the shelf! But first…' : 'The elf is on the shelf… but you pay the price!';
   $('resText').textContent = nap.text;
   $('resultModal').classList.add('show');
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
@@ -492,7 +540,8 @@ function handleElf(s) {
     return;
   }
   if (elf && elf.holderIsMe && !elfBusy && ev) {
-    if (elfLetterFor !== ev.id) { elfLetterFor = ev.id; $('elfLetter').innerHTML = elfLetter(ev, s.me.name); $('elfModal').querySelector('.box').scrollTop = 0; }
+    if (elfLetterFor !== ev.id) { elfLetterFor = ev.id; $('elfLetter').innerHTML = s.kids ? elfKidLetter(ev, s.me.name) : elfLetter(ev, s.me.name); $('elfModal').querySelector('.box').scrollTop = 0; }
+    $('elfSleep').innerHTML = s.kids ? '📚 Put the elf on the shelf<br><small>(you’ll do a silly dare first!)</small>' : '📚 Put the elf on the shelf<br><small>(no one gets him… but you get a random penalty!)</small>';
     $('elfTargets').innerHTML = elf.targets.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<button class="btn" data-id="${t.id}">${esc(t.name)}</button>`).join('') +
       `<button class="btn gold rand" data-id="random">🎲 Surprise me (random)</button>`;
     $('elfModal').classList.add('show');
@@ -524,6 +573,12 @@ $('reviewBtn').onclick = async () => {
   catch (err) { toast(err.message); }
 };
 $('resOk').onclick = () => $('resultModal').classList.remove('show');
+$('helperSw').onclick = () => {
+  helperMine = !helperMine;
+  localStorage.setItem('santaBingoKidHelper', helperMine ? 'on' : 'off');
+  toast(helperMine ? '🧒 Kid helper on: called numbers glow!' : 'Kid helper off');
+  if (state) render(state);
+};
 $('helpBtn').onclick = () => Tour.start(state && state.me ? state.me.name : '');
 
 // tap to mark (any space can be marked — even wrong ones!)
@@ -531,6 +586,16 @@ $('card').addEventListener('click', e => {
   const el = e.target.closest('.cell[data-i]');
   if (!el || !state || state.me.pendingClaim || state.me.blackout) return;
   if (frozenUntil > Date.now()) { toast('🧊 Your board is frozen!'); return; }
+  // kid helper: a number that hasn't been called can't be marked
+  const i = +el.dataset.i;
+  if (helperOn() && !el.classList.contains('on') && !(state.drawn || []).includes(state.me.card[i])) {
+    el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope');
+    Sound.tone(220, 0.15, 'triangle', 0.15);
+    toast('Not called yet! 👀 Listen for it!');
+    return;
+  }
+  if (helperOn() && !el.classList.contains('on')) Sound.tone(988, 0.12, 'sine', 0.15); // happy little blip
+  el.classList.remove('callme', 'newest');
   el.classList.toggle('on');
   api('/api/mark', { code: CODE, playerId, idx: +el.dataset.i }).catch(err => toast(err.message));
 });

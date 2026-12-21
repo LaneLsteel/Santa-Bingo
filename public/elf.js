@@ -50,6 +50,14 @@ function elfDeedBase(ev) {
     : `I <b>marked ${label}</b> on your board for you! You're welcome! 😇 Was ${label} actually called? Who knows! Not me! I can't read! Hopefully you check before you yell SANTA BINGO…`;
 }
 
+// kids mode: short and easy to read, and the elf never touches the board
+function elfKidLetter(ev, myName) {
+  return `<p style="font-size:20px;text-align:center"><b>Hee hee hee! 🧝</b></p>
+    <p style="font-size:19px">Hi <b>${esc(myName)}</b>! I'm the Naughty Elf!${ev.fromName ? ` <b>${esc(ev.fromName)}</b> sent me!` : ''}</p>
+    <p style="font-size:19px">I drew something silly on your picture on the big TV! 😜 Go look!</p>
+    <p style="font-size:19px">Don't worry, your bingo board is safe. ✅</p>
+    <p style="font-size:19px">Now YOU pick a friend to send me to! 👇</p>`;
+}
 function elfLetter(ev, myName) {
   let h = 0; for (const ch of ev.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return ELF_LETTERS[h % ELF_LETTERS.length](esc(myName), elfDeed(ev), ev.fromName ? esc(ev.fromName) : null);

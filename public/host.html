@@ -182,6 +182,24 @@
   .elfbox { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
   .elfbox label { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 2.2vh; cursor: pointer; white-space: nowrap; }
   .elfbox input { width: 2.4vh; height: 2.4vh; accent-color: #2a9d4a; }
+  .kidsbox { flex-direction: column; align-items: flex-start; gap: 4px; padding: 6px 12px; }
+  .kidsbox label { font-size: 1.9vh; }
+  .waiting { margin: -4px 0 8px; font-weight: 800; font-size: 1.9vh; color: var(--gold); background: rgba(0,0,0,.18); border-radius: 10px; padding: 6px 10px; display: none; }
+  .waiting.show { display: block; }
+  .waiting span { color: #fff; font-weight: 700; }
+  /* the little music player (YouTube / Spotify) in the corner */
+  #tunesBox { position: fixed; right: 12px; bottom: 12px; z-index: 40; background: #0b3d2e; border: 3px solid var(--gold); border-radius: 12px; padding: 4px; box-shadow: 0 6px 20px rgba(0,0,0,.45); display: none; }
+  #tunesBox.show { display: block; }
+  #tunesBox .tlab { font-size: 12px; font-weight: 800; color: var(--gold); padding: 0 4px 3px; display: flex; justify-content: space-between; gap: 8px; }
+  #tunesBox .tlab button { background: none; border: 0; color: #fff; cursor: pointer; font-size: 12px; padding: 0; }
+  #tunesBox.mini #tunesFrame { width: 200px !important; height: 113px !important; }
+  #tunesBox iframe { display: block; border: 0; border-radius: 8px; }
+  .msrc { display: grid; gap: 6px; margin: 6px 0 10px; text-align: left; }
+  .msrc label { display: flex; gap: 8px; align-items: flex-start; font-weight: 800; font-size: 2vh; cursor: pointer; }
+  .msrc label small { display: block; font-weight: 600; opacity: .75; font-size: 1.6vh; }
+  .msrc input[type=radio] { margin-top: .4vh; width: 2.2vh; height: 2.2vh; accent-color: var(--gold); }
+  .mlink { display: flex; gap: 6px; margin-bottom: 8px; }
+  .mlink input { flex: 1; font: inherit; font-size: 1.8vh; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--gold); }
   .elfstatus { font-size: 1.8vh; font-weight: 800; opacity: .85; max-width: 16vw; }
   .elfrun { position: fixed; bottom: 2vh; left: -15vw; font-size: 12vh; z-index: 30; pointer-events: none; animation: elfrun 1.8s linear forwards; }
   .elfrun span { display: inline-block; animation: elfhop .35s ease-in-out infinite alternate; }
@@ -237,6 +255,10 @@
       <div class="elfstatus" id="elfStatus">off</div>
       <button class="btn ghost small" id="elfRandom" title="Send the elf to someone random" style="display:none">🎲</button>
     </div>
+    <div class="panel elfbox kidsbox">
+      <label title="Everyone's phone makes the called numbers glow, wrong taps don't count, no roasts"><input type="checkbox" id="kidsChk"> 🧒 Kids mode</label>
+      <label title="Someone who already won waits until everyone has a gift"><input type="checkbox" id="oneGiftChk"> 🎁 One gift each</label>
+    </div>
     <div class="panel joinchip" id="joinChip" title="Show the join QR code">
       <img id="qrSmall" alt="QR">
       <div class="t">Scan to join<br><b id="codeSmall"></b></div>
@@ -272,6 +294,7 @@
     <div class="right">
       <div class="panel scores">
         <h2>🎁 Gift Board <small id="pcount"></small></h2>
+        <div class="waiting" id="waiting"></div>
         <div class="plist" id="plist"></div>
       </div>
     </div>
@@ -349,12 +372,21 @@
     <div class="vtip" id="voiceTip">🎙️ This browser only has robotic voices. For a much more human voice, open this main screen in
       <b>Microsoft Edge</b> (it has free “Natural” voices like Guy, Andrew and Aria). The Start Santa Bingo file opens Edge for you.</div>
     <h3>🎵 Christmas music</h3>
-    <label class="vrow"><input type="checkbox" id="musicOnChk"> Play music in the background</label>
+    <div class="msrc" id="msrc">
+      <label><input type="radio" name="msrc" value="youtube"><span>YouTube <small>Real classic Christmas songs. Paste your own YouTube playlist or video link, or leave it empty for ours. Gets quiet by itself while the caller talks.</small></span></label>
+      <label><input type="radio" name="msrc" value="spotify"><span>Spotify <small>Paste a Spotify playlist link. Press ▶ in the little player. Sign in to Spotify in this browser for full songs (otherwise 30-second clips).</small></span></label>
+      <label><input type="radio" name="msrc" value="builtin"><span>Simple music-box carols <small>Built in, no internet needed.</small></span></label>
+      <label><input type="radio" name="msrc" value="off"><span>Off <small>Playing your own music (Pandora, Alexa, a Bluetooth speaker…).</small></span></label>
+    </div>
+    <div class="mlink" id="mlinkRow"><input type="url" id="mlink" placeholder="Paste a YouTube or Spotify link (optional for YouTube)"><button class="btn green small" id="mlinkGo" type="button">Use this link</button></div>
     <div class="vrow">🔈 <input type="range" id="musicVol" min="0" max="1" step="0.05"> 🔊</div>
-    <div class="vnote" id="musicNow">It gets quiet by itself while the caller is talking and during SANTA BINGO checks.</div>
+    <div class="vnote" id="musicNow"></div>
     <button class="btn gold" id="voiceClose">Done</button>
   </div>
 </div>
+
+<!-- the little music player in the corner -->
+<div id="tunesBox"><div class="tlab"><span class="tname">🎵 Christmas music</span><button id="tunesHide" type="button" title="Turn the music off">✕</button></div><div id="tunesHolder"></div></div>
 
 <!-- verification overlay -->
 <div class="overlay verify" id="verify">
@@ -382,6 +414,7 @@
 
 <script src="/common.js"></script>
 <script src="/music.js"></script>
+<script src="/tunes.js"></script>
 <script>
 const CODE = location.pathname.split('/').pop().toUpperCase();
 const $ = id => document.getElementById(id);
@@ -440,7 +473,7 @@ function render(s) {
     // stop every timer, the music and the voice: nothing on this page is needed any more
     auto = false;
     const last = setTimeout(() => {}); for (let i = 0; i <= last; i++) { clearTimeout(i); clearInterval(i); }
-    try { Music.on = false; Music.duckWhen = () => false; if (Music.master) Music.master.gain.value = 0; speechSynthesis.cancel(); } catch {}
+    try { Music.on = false; Music.duckWhen = () => false; if (Music.master) Music.master.gain.value = 0; speechSynthesis.cancel(); if (Tunes.yt) Tunes.yt.destroy(); } catch {}
     document.body.innerHTML = '<h1 style="text-align:center;margin-top:30vh;padding:0 5vw">This game isn’t there anymore.<br><small style="font-size:.55em;opacity:.8">It was deleted, or the online server went to sleep and reset.</small><br><a href="/" style="color:gold">Start a new game</a></h1>';
     return;
   }
@@ -469,6 +502,12 @@ function render(s) {
 
   // players
   $('pcount').textContent = `${s.players.length} player${s.players.length === 1 ? '' : 's'}`;
+  // "one gift each": show who is still waiting for their first gift
+  const wt = $('waiting');
+  wt.classList.toggle('show', !!s.oneGift && s.players.length > 0);
+  wt.innerHTML = !s.waiting.length ? '🎉 Everyone has a gift! Anyone can win again.' : `⏳ Still waiting for a gift (${s.waiting.length}): <span>${s.waiting.map(esc).join(', ')}</span>`;
+  $('kidsChk').checked = !!s.kids; $('oneGiftChk').checked = !!s.oneGift;
+  document.body.classList.toggle('kids', !!s.kids);
   $('plist').innerHTML = s.players.length ? s.players.map(p => `
     <div class="p ${p.blackout ? 'out' : ''}" onclick="peek('${p.id}')">
       <span class="dot ${p.online ? 'on' : ''}" title="${p.online ? 'connected' : 'not connected'}"></span>
@@ -548,6 +587,7 @@ async function showBall(n, animate) {
   lab.classList.remove('hidden'); lab.classList.add('popLabel');
   Sound.ding();
   await Voice.ball(n, speed); // nothing else happens until the call is fully spoken
+  if (state && state.kids && speed < 4) await Voice.say(`${LETTERS[colOf(n)]}... ${n}. Look for ${n}!`, 0.9); // kids mode: say it twice
   rolling = false;
   updateDrawBtn();
 }
@@ -616,16 +656,16 @@ async function runVerify(c, queued) {
         const extras = c.extraRoasts && c.extraRoasts.length ? c.extraRoasts : EXTRA_ROASTS;
         const msg = wrongs === 0 ? c.roast : extras[(wrongs - 1) % extras.length];
         wrongs++;
-        $('roast').innerHTML = `<span class="emoji">🤦</span>${st.label} was never called!<br>${esc(msg)}`;
+        $('roast').innerHTML = state.kids ? `<span class="emoji">⭐</span>${st.label} wasn’t called yet!<br>${esc(c.roast || '')}` : `<span class="emoji">🤦</span>${st.label} was never called!<br>${esc(msg)}`;
         $('roast').style.display = 'block';
         $('roast').style.animation = 'none'; void $('roast').offsetWidth; $('roast').style.animation = '';
-        await Promise.all([wait(900), skip ? null : Voice.say(`${st.label} was never called! ${msg}`, 1.25)]);
+        await Promise.all([wait(900), skip ? null : Voice.say(state.kids ? (wrongs === 1 ? `${st.label} wasn't called yet. Good try!` : '') : `${st.label} was never called! ${msg}`, 1.25)]);
       } else await wait(110);
     }
     if (!alive()) return;
   } else {
     c.sequence.forEach(st => { const el = cellEl(st.idx); el.classList.remove('marked'); el.classList.add(st.ok ? 'ok' : 'wrong'); });
-    if (c.wrong) { $('roast').innerHTML = `<span class="emoji">🤦</span>${esc(c.roast)}`; $('roast').style.display = 'block'; }
+    if (c.wrong) { $('roast').innerHTML = `<span class="emoji">${state.kids ? '⭐' : '🤦'}</span>${esc(c.roast)}`; $('roast').style.display = 'block'; }
   }
 
   // light up the winning line(s)
@@ -645,7 +685,9 @@ async function runVerify(c, queued) {
     v.innerHTML = `🎁 IT'S A REAL SANTA BINGO!<br>${esc(c.name)}, go pick a gift!<small>${esc(lines)}${c.wrong ? ` — even with ${c.wrong} wrong space${c.wrong > 1 ? 's' : ''} 👀` : ''}</small>`;
   } else {
     v.className = 'verdict bad';
-    v.innerHTML = c.wrong
+    v.innerHTML = state.kids
+      ? `⭐ NOT YET!<br>Good try, ${esc(c.name)}!<small>Keep listening for your numbers — you’re getting close!</small>`
+      : c.wrong
       ? `🚫 FALSE SANTA BINGO!<br>No gift for you, ${esc(c.name)}!<small>${c.wrong} space${c.wrong > 1 ? 's were' : ' was'} never called.</small>`
       : `🚫 NOT A BINGO YET!<br>Nice try, ${esc(c.name)}!<small>Everything you marked was called — you just don’t have the winning pattern (${esc(state.pattern.name)}) yet.</small>`;
   }
@@ -654,7 +696,7 @@ async function runVerify(c, queued) {
   $('skipBtn').style.display = 'none';
   $('continueBtn').style.display = 'inline-block';
   if (!c.revealed) {
-    if (c.verdict === 'false') { Sound.sad(); Voice.say(c.wrong ? `False Santa Bingo! No gift for you, ${c.name}!` : `Not a bingo yet. Nice try, ${c.name}!`); }
+    if (c.verdict === 'false') { Sound.sad(); Voice.say(state.kids ? `Not yet! Good try, ${c.name}! Keep listening!` : c.wrong ? `False Santa Bingo! No gift for you, ${c.name}!` : `Not a bingo yet. Nice try, ${c.name}!`); }
     else { Sound.fanfare(); confetti(); Voice.say(c.verdict === 'blackout' ? `Blackout! ${c.name}, pick your last gift!` : `Ho ho ho! It's a real Santa Bingo! ${c.name}, go pick a gift!`); }
     api('/api/host/revealed', { code: CODE, claimId: c.claimId }).catch(() => {});
   }
@@ -789,7 +831,7 @@ let lastElfEvent, lastNap, elfLine = Promise.resolve();
 function renderElf(s) {
   $('elfChk').checked = !!s.elf;
   $('elfRandom').style.display = s.elf ? 'inline-block' : 'none';
-  $('elfStatus').textContent = !s.elf ? 'off' : s.elf.sleeping ? 'is asleep 💤 (🎲 wakes him)' : s.elf.holderName ? `is with ${s.elf.holderName}` : 'looking for a victim…';
+  $('elfStatus').textContent = !s.elf ? 'off' : s.elf.sleeping ? 'is back on the shelf 📚 (🎲 sends him out again)' : s.elf.holderName ? `is with ${s.elf.holderName}` : 'looking for a victim…';
   const ev = s.elf && s.elf.event;
   if (ev && lastElfEvent !== undefined && ev.id !== lastElfEvent) {
     elfLine = elfLine.then(async () => {
@@ -808,21 +850,21 @@ function renderElf(s) {
       setTimeout(() => scene.remove(), 500);
     });
   }
-  // someone put the elf to sleep: announce their penalty to the room
+  // someone put the elf on the shelf: announce their penalty to the room
   const nap = s.elf && s.elf.nap;
   if (nap && lastNap !== undefined && nap.id !== lastNap) {
     elfLine = elfLine.then(async () => {
       await settle();
       const said = {
-        freeze: `${nap.name} put the naughty elf to sleep... and got their board frozen!`,
-        extra: `${nap.name} put the naughty elf to sleep... and he scribbled on their board!`,
-        erase: `${nap.name} put the naughty elf to sleep... and he erased some of their marks!`,
-        noreview: `${nap.name} put the naughty elf to sleep... and lost their review!`,
-        dare: `${nap.name} put the naughty elf to sleep! But first... ${nap.dare}`,
+        freeze: `${nap.name} put the elf on the shelf... and got their board frozen!`,
+        extra: `${nap.name} put the elf on the shelf... and he scribbled on their board!`,
+        erase: `${nap.name} put the elf on the shelf... and he erased some of their marks!`,
+        noreview: `${nap.name} put the elf on the shelf... and lost their review!`,
+        dare: `${nap.name} put the elf on the shelf! But first... ${nap.dare}`,
       }[nap.kind];
       const b = document.createElement('div');
       b.className = 'elfnap';
-      b.innerHTML = `<span>😴🧝💤</span><b>${esc(nap.name)} put the elf to sleep!</b>${nap.kind === 'dare' ? `<div class="dare">${esc(nap.dare)}</div>` : `<small>${esc({ freeze: 'Penalty: board frozen 🧊', extra: 'Penalty: 2 surprise marks ✏️', erase: 'Penalty: 2 marks erased 🧽', noreview: 'Penalty: no review this round 📋' }[nap.kind])}</small>`}`;
+      b.innerHTML = `<span>🧝📚</span><b>${esc(nap.name)} put the elf on the shelf!</b>${nap.kind === 'dare' ? `<div class="dare">${esc(nap.dare)}</div>` : `<small>${esc({ freeze: 'Penalty: board frozen 🧊', extra: 'Penalty: 2 surprise marks ✏️', erase: 'Penalty: 2 marks erased 🧽', noreview: 'Penalty: no review this round 📋' }[nap.kind])}</small>`}`;
       document.body.appendChild(b);
       setTimeout(() => b.remove(), nap.kind === 'dare' ? 9000 : 5000);
       await Voice.say(said, 1);
@@ -835,6 +877,19 @@ $('elfChk').onchange = async () => {
   Sound.unlock();
   try { await api('/api/host/elf', { code: CODE, on: $('elfChk').checked }); }
   catch (e) { toast(e.message); $('elfChk').checked = false; }
+};
+$('kidsChk').onchange = async () => {
+  const on = $('kidsChk').checked;
+  try {
+    await api('/api/host/settings', { code: CODE, kids: on });
+    toast(on ? '🧒 Kids mode on: called numbers glow on every phone!' : 'Kids mode off');
+    if (on) { Sound.unlock(); Sound.ding(); }
+  } catch (e) { toast(e.message); $('kidsChk').checked = !on; }
+};
+$('oneGiftChk').onchange = async () => {
+  const on = $('oneGiftChk').checked;
+  try { await api('/api/host/settings', { code: CODE, oneGift: on }); toast(on ? '🎁 One gift each: winners wait until everyone has a gift' : 'Anyone can win any time'); }
+  catch (e) { toast(e.message); $('oneGiftChk').checked = !on; }
 };
 $('elfRandom').onclick = async () => { try { await api('/api/host/elf/random', { code: CODE }); } catch (e) { toast(e.message); } };
 
@@ -858,17 +913,43 @@ if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged
 showVoice();
 
 // ---------- background music ----------
-Music.duckWhen = () => Voice.busy || Sound.laughing || !!(state && (state.claim || state.review)) || $('awardsOverlay').classList.contains('show');
+Music.duckWhen = Tunes.duckWhen = () => Voice.busy || Sound.laughing || !!(state && (state.claim || state.review)) || $('awardsOverlay').classList.contains('show');
 function showMusic() {
-  $('musicBtn').textContent = Music.on ? '🎵 Music on' : '🔇 Music off';
-  $('musicOnChk').checked = Music.on; $('musicVol').value = Music.vol;
+  const off = !Tunes.on || Tunes.src === 'off';
+  $('musicBtn').textContent = off ? '🔇 Music off' : '🎵 Music on';
+  document.querySelectorAll('#msrc input').forEach(r => (r.checked = r.value === (Tunes.on ? Tunes.src : 'off')));
+  $('mlinkRow').style.display = Tunes.on && (Tunes.src === 'youtube' || Tunes.src === 'spotify') ? 'flex' : 'none';
+  $('mlink').placeholder = Tunes.src === 'spotify' ? 'Paste a Spotify playlist link here' : 'Paste a YouTube playlist or video link (optional)';
+  if (document.activeElement !== $('mlink')) $('mlink').value = Tunes.url;
+  $('musicVol').value = Tunes.vol;
+  $('musicNow').textContent = Tunes.nowPlaying();
 }
-$('musicBtn').onclick = () => { Sound.unlock(); Music.setOn(!Music.on); showMusic(); toast(Music.on ? '🎵 Christmas music on' : 'Music off'); };
-$('musicOnChk').onchange = () => { Sound.unlock(); Music.setOn($('musicOnChk').checked); showMusic(); };
-$('musicVol').oninput = () => Music.setVol(+$('musicVol').value);
-setInterval(() => { if ($('voiceOverlay').classList.contains('show')) $('musicNow').textContent = Music.songName ? `Now playing: ${Music.songName} 🎶` : 'Click anywhere on this screen to start the music.'; }, 500);
+$('musicBtn').onclick = () => {
+  Sound.unlock();
+  if (Tunes.src === 'off') Tunes.src = 'youtube';
+  Tunes.on = !Tunes.on; Tunes.save(); Tunes.start(); showMusic();
+  toast(Tunes.on ? '🎵 Christmas music on' : 'Music off');
+};
+$('tunesHide').onclick = () => { Tunes.on = false; Tunes.save(); Tunes.apply(); showMusic(); toast('Music off (turn it back on with 🎵 Music)'); };
+$('msrc').addEventListener('change', e => {
+  const v = e.target.value;
+  if (v === 'off') Tunes.on = false; else { Tunes.on = true; Tunes.src = v; }
+  if (v === 'spotify' && !Tunes.parse(Tunes.url)?.kind?.startsWith('spotify')) Tunes.url = Tunes.parse(Tunes.url)?.kind === 'spotify' ? Tunes.url : '';
+  if (v === 'youtube' && Tunes.parse(Tunes.url)?.kind === 'spotify') Tunes.url = '';
+  Tunes.save(); Tunes.start(); showMusic();
+});
+$('mlinkGo').onclick = () => {
+  const url = $('mlink').value.trim(), got = Tunes.parse(url);
+  if (url && !got) return toast('Hmm, that doesn’t look like a YouTube or Spotify link.');
+  if (got) Tunes.src = got.kind;
+  Tunes.url = url; Tunes.on = true; Tunes.save(); Tunes.start(); showMusic();
+  toast(got ? `🎵 Playing your ${got.kind === 'spotify' ? 'Spotify' : 'YouTube'} link!` : '🎵 Playing our classic Christmas playlist');
+};
+$('musicVol').oninput = () => { Tunes.vol = +$('musicVol').value; Music.setVol(Tunes.vol); Tunes.save(); };
+setInterval(() => { if ($('voiceOverlay').classList.contains('show')) $('musicNow').textContent = Tunes.nowPlaying(); }, 700);
 // browsers only allow sound after a click, so any click on the main screen starts the music
-document.addEventListener('click', () => Sound.unlock(), true);
+document.addEventListener('click', () => { Sound.unlock(); if (!Tunes.started) Tunes.start(); }, true);
+Tunes.apply();
 showMusic();
 
 // ---------- controls ----------

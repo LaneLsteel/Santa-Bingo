@@ -249,6 +249,16 @@ function newCard() {
 const label = n => `${LETTERS[Math.floor((n - 1) / 15)]}${n}`;
 
 // ---------- claim checking ----------
+function readyToWin(game, player) {
+  if (player.blackout || player.pendingClaim) return false;
+  const drawn = new Set(game.drawn);
+  const isGood = idx => idx === FREE || (player.marks.includes(idx) && drawn.has(player.card[idx]));
+  const SHAPES = patternOf(game).shapes;
+  if (player.card.every((_, i) => isGood(i))) return true;
+  return SHAPES.some((l, i) => !player.usedLines.includes(i) && l.cells.every(isGood));
+}
+// "one gift each": someone who already won waits until every player has a gift
+function waitingForGift(game) { return Object.values(game.players).filter(p => !(p.gifts > 0)); }
 function checkClaim(game, player) {
   const drawn = new Set(game.drawn);
   const marks = player.marks.filter(i => i !== FREE);
@@ -284,9 +294,16 @@ function checkClaim(game, player) {
   };
 }
 // the game master's own roast lines win; {name} becomes the player's name
+const KID_NOPES = [
+  'Oops, {name}! Not quite yet. Keep listening, you\'re so close! ⭐',
+  'Almost, {name}! Check your board again with a grown-up! 🔍',
+  'Good try, {name}! Keep going, your Santa Bingo is coming! 🎄',
+  'Not yet, {name}! The elves say: keep those ears open! 👂',
+];
 function pickRoasts(game, player, count) {
   const fill = r => r.replace(/\{name\}/gi, () => player.name);
   if (!count) return { roast: null, extraRoasts: [] };
+  if (game.kids) return { roast: fill(KID_NOPES[crypto.randomInt(KID_NOPES.length)]), extraRoasts: [] }; // kids mode: no roasts, just encouragement
   // the game master's own lines go first, then the built-in ones; nothing repeats until every line has been used
   const pool = [...(game.roasts || []).filter(Boolean).map(r => 'c:' + r), ...ROASTS.map(r => 'b:' + r)];
   let used = new Set(game.usedRoasts || []);
@@ -308,6 +325,12 @@ function elfTargets(g, exceptId) {
 }
 // the elf either steals a mark off the board or marks a space for them (usually a wrong one)
 function elfSend(g, from, target) {
+  if (g.kids) { // kids mode: the elf only draws silly things on your picture, your board is safe
+    target.elfHits = (target.elfHits || 0) + 1;
+    const doodle = elfDoodle(target, true);
+    g.elf = { on: true, holder: target.id, event: { id: id(10), to: target.id, toName: target.name, toPhotoV: target.photoV || 0, doodle, doodles: target.doodles, fromName: from ? from.name : null, action: 'doodle', idx: null, num: null, at: Date.now(), kids: true } };
+    return;
+  }
   const drawn = new Set(g.drawn);
   const marked = target.marks.filter(i => i !== FREE);
   const unmarked = target.card.map((_, i) => i).filter(i => i !== FREE && !target.marks.includes(i));
@@ -328,7 +351,7 @@ function elfSend(g, from, target) {
     event: { id: id(10), to: target.id, toName: target.name, toPhotoV: target.photoV || 0, doodle, doodles: target.doodles, fromName: from ? from.name : null, action, idx, num: idx === null ? null : target.card[idx], at: Date.now() },
   };
 }
-// putting the elf to sleep costs the sleeper one random penalty
+// putting the elf back on the shelf costs that player one random penalty
 const ELF_DARES = [
   'Stand up and sing the first line of “Jingle Bells” — loud!',
   'Do your best reindeer impression for 5 seconds!',
@@ -337,11 +360,21 @@ const ELF_DARES = [
   'Tell the room your most embarrassing Christmas memory!',
   'Give a 10-second speech about why you deserve the best gift!',
 ];
+const KID_DARES = [
+  'Do your best reindeer dance for 5 seconds! 🦌',
+  'Say “HO HO HO, MERRY CHRISTMAS!” in your biggest Santa voice! 🎅',
+  'Flap your arms like a snow angel! ❄️',
+  'Sing the first line of “Jingle Bells”! 🔔',
+  'Wiggle like a happy elf! 🧝',
+  'Make your silliest snowman face! ⛄',
+  'Hop like a bunny three times! 🐰',
+  'Give the person next to you a high five! ✋',
+];
 const FREEZE_MS = 12000;
 function elfNap(g, p) {
   const drawn = new Set(g.drawn);
-  const kinds = ['freeze', 'extra', 'erase', 'dare'];
-  if ((p.reviewsLeft ?? 1) > 0) kinds.push('noreview');
+  const kinds = g.kids ? ['dare'] : ['freeze', 'extra', 'erase', 'dare']; // kids mode: only silly dares, no penalties on the board
+  if (!g.kids && (p.reviewsLeft ?? 1) > 0) kinds.push('noreview');
   let kind = kinds[crypto.randomInt(kinds.length)];
   const unmarked = p.card.map((_, i) => i).filter(i => i !== FREE && !p.marks.includes(i));
   const marked = p.marks.filter(i => i !== FREE);
@@ -350,19 +383,19 @@ function elfNap(g, p) {
   if (kind === 'extra' && unmarked.length < 1) kind = 'freeze';
   const pickN = (list, n) => { const a = list.slice(), out = []; while (a.length && out.length < n) out.push(a.splice(crypto.randomInt(a.length), 1)[0]); return out; };
   let idxs = [], text, dare = null;
-  if (kind === 'freeze') { p.frozenUntil = Date.now() + FREEZE_MS; text = `The elf yawned and FROZE your board for ${FREEZE_MS / 1000} seconds! 🧊`; }
+  if (kind === 'freeze') { p.frozenUntil = Date.now() + FREEZE_MS; text = `Back on the shelf… but he FROZE your board for ${FREEZE_MS / 1000} seconds first! 🧊`; }
   else if (kind === 'extra') {
     const wrong = unmarked.filter(i => !drawn.has(p.card[i]));
     idxs = pickN(wrong.length >= 2 ? wrong : unmarked, 2);
     p.marks = [...p.marks, ...idxs];
-    text = `The elf sleep-scribbled ${idxs.length} extra space${idxs.length > 1 ? 's' : ''} on your board! ✏️ Better find ${idxs.length > 1 ? 'them' : 'it'}…`;
+    text = `On his way up to the shelf, the elf scribbled ${idxs.length} extra space${idxs.length > 1 ? 's' : ''} on your board! ✏️ Better find ${idxs.length > 1 ? 'them' : 'it'}…`;
   } else if (kind === 'erase') {
     const good = marked.filter(i => drawn.has(p.card[i]));
     idxs = pickN(good.length ? good : marked, 2);
     p.marks = p.marks.filter(i => !idxs.includes(i));
-    text = `The elf rolled over in his sleep and rubbed out ${idxs.length} of your marks! 🧽 Find ${idxs.length > 1 ? 'them' : 'it'} again!`;
-  } else if (kind === 'noreview') { p.reviewsLeft = 0; text = 'The elf is snoring on your Review button. No review for you this round! 📋💤'; }
-  else { dare = ELF_DARES[crypto.randomInt(ELF_DARES.length)]; text = `The elf only sleeps if you do this: ${dare} 🎤`; }
+    text = `Before climbing back on the shelf, the elf rubbed out ${idxs.length} of your marks! 🧽 Find ${idxs.length > 1 ? 'them' : 'it'} again!`;
+  } else if (kind === 'noreview') { p.reviewsLeft = 0; text = 'The elf took your Review button up to the shelf with him. No review for you this round! 📋📚'; }
+  else { const list = g.kids ? KID_DARES : ELF_DARES; dare = list[crypto.randomInt(list.length)]; text = `The elf only goes back on the shelf if you do this: ${dare}`; }
   p.elfNaps = (p.elfNaps || 0) + 1;
   g.elf = { on: true, holder: null, sleeping: true, event: null, nap: { id: id(10), to: p.id, name: p.name, kind, text, dare, idxs, at: Date.now() } };
   return g.elf.nap;
@@ -374,9 +407,12 @@ function cleanPhoto(photo) {
 }
 const DOODLE_KINDS = ['horns', 'teeth', 'mustache', 'unibrow', 'glasses', 'nose', 'goatee', 'patch', 'zit', 'whiskers'];
 const MAX_DOODLES = 4;
-function elfDoodle(p) {
+const KID_DOODLES = ['glasses', 'mustache', 'nose', 'whiskers', 'patch', 'unibrow']; // only the friendly ones for kids
+function elfDoodle(p, kids = false) {
   const have = p.doodles || [];
-  const fresh = DOODLE_KINDS.filter(k => !have.includes(k));
+  const pool = kids ? KID_DOODLES : DOODLE_KINDS;
+  let fresh = pool.filter(k => !have.includes(k));
+  if (!fresh.length) fresh = pool;
   const kind = fresh[crypto.randomInt(fresh.length)];
   p.doodles = [...have, kind].slice(-MAX_DOODLES);
   return kind;
@@ -402,7 +438,7 @@ function applyClaim(game, claim) {
     p.notice = { id: claim.claimId, verdict: 'forfeit' };
     return;
   }
-  if (claim.verdict === 'false') { if (claim.wrong) p.falseClaims = (p.falseClaims || 0) + 1; return; } // 🤡 only for marking numbers that were never called
+  if (claim.verdict === 'false') { if (claim.wrong && !game.kids) p.falseClaims = (p.falseClaims || 0) + 1; return; } // 🤡 only for marking numbers that were never called
   p.gifts = (p.gifts || 0) + 1;
   p.usedLines.push(...claim.newLines);
   if (claim.verdict === 'blackout') p.blackout = true;
@@ -428,6 +464,8 @@ function hostView(g) {
     queued: Math.max(0, g.claims.length - 1),
     lines: patternOf(g).shapes.map(l => l.cells),
     pattern: patternInfo(g),
+    kids: !!g.kids, oneGift: !!g.oneGift,
+    waiting: waitingForGift(g).map(p => p.name).sort((a, b) => a.localeCompare(b)),
     elf: g.elf ? { on: true, holderName: g.elf.holder && P(g, g.elf.holder) ? P(g, g.elf.holder).name : null, event: g.elf.event || null, sleeping: !!g.elf.sleeping, nap: g.elf.nap || null } : null,
     patterns: Object.entries(PATTERNS).map(([key, pt]) => ({ key, name: pt.name, emoji: pt.emoji, cells: pt.show || pt.shapes[0].cells })),
   };
@@ -439,7 +477,9 @@ function playerView(g, pid) {
   return {
     role: 'player',
     code: g.code, name: g.name, round: g.round,
-    current: g.current, drawnCount: g.drawn.length,
+    current: g.current, drawnCount: g.drawn.length, drawn: g.drawn,
+    kids: !!g.kids, oneGift: !!g.oneGift, readyToWin: readyToWin(g, p),
+    giftWait: !!(g.oneGift && p.gifts > 0 && waitingForGift(g).length),
     me: { id: p.id, name: p.name, card: p.card, marks: p.marks, gifts: p.gifts || 0, blackout: !!p.blackout, pendingClaim: !!p.pendingClaim, falseClaims: p.falseClaims || 0, reviewsLeft: p.reviewsLeft ?? 1, notice: p.notice || null, frozenLeft: Math.max(0, (p.frozenUntil || 0) - Date.now()), photoV: p.photoV || 0, doodles: p.doodles || [] },
     claim: c ? {
       claimId: c.claimId, name: c.name, isMe: c.playerId === pid, revealed: c.revealed, yelled: c.yelled,
@@ -715,6 +755,7 @@ const routes = {
     if (!(i >= 0 && i < 25) || i === FREE) return json(res, 400, { error: 'Bad cell' });
     if (p.pendingClaim) return json(res, 409, { error: 'Your board is being checked!' });
     if (p.frozenUntil > Date.now()) return json(res, 409, { error: '🧊 Your board is frozen!' });
+    if (g.kids && !p.marks.includes(i) && !g.drawn.includes(p.card[i])) return json(res, 409, { error: 'Not called yet! 👀 Listen for it!', notCalled: true });
     p.marks = p.marks.includes(i) ? p.marks.filter(x => x !== i) : [...p.marks, i];
     notifyPlayers(code, [p.id]);
     json(res, 200, { ok: true });
@@ -752,6 +793,7 @@ const routes = {
     if (p.blackout) return json(res, 409, { error: "You're blacked out — no more gift exchanges!" });
     if (p.pendingClaim) return json(res, 409, { error: 'Already being checked!' });
     if (!g.drawn.length) return json(res, 409, { error: 'No numbers have been drawn yet!' });
+    if (g.oneGift && p.gifts > 0 && waitingForGift(g).length) return json(res, 409, { error: 'You already got a gift! 🎁 Help a friend find their numbers!', oneGift: true });
     p.pendingClaim = true;
     g.review = null;
     g.claims.push(checkClaim(g, p));
@@ -812,6 +854,17 @@ const routes = {
     g.drawn.pop(); g.current = g.drawn[g.drawn.length - 1] || null;
     broadcast(code);
     json(res, 200, { ok: true });
+  },
+
+  // kids mode (everyone's phone helps them) and "one gift each"
+  'POST /api/host/settings': async (req, res) => {
+    const { code, kids, oneGift } = await readBody(req);
+    const g = G(code);
+    if (!g) return json(res, 404, {});
+    if (typeof kids === 'boolean') g.kids = kids;
+    if (typeof oneGift === 'boolean') g.oneGift = oneGift;
+    broadcast(code);
+    json(res, 200, { kids: !!g.kids, oneGift: !!g.oneGift });
   },
 
   // change how to win in the middle of a round (boards and called numbers stay)

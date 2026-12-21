@@ -50,7 +50,7 @@ guests join by scanning a QR code with their phones.
 - **🧝 Naughty Elf** (checkbox at the top of the main screen): tick it and an elf sneaks onto a random
   player's phone, then either steals one of their marks or marks a space for them (usually one that wasn't called).
   It leaves a very long, silly letter, and at the bottom the victim picks who gets the elf next.
-  Or they can **put him to sleep** so nobody gets him, but it costs them a random penalty: a frozen board
+  Or they can **put the elf on the shelf** so nobody gets him, but it costs them a random penalty: a frozen board
   for 12 seconds, 2 surprise marks, 2 marks erased, losing their review, or a dare shown on the main screen.
   The 🎲 button wakes him up or sends him to someone random if he gets stuck; untick the box to catch the elf.
   The awards include "Elf's Favorite Victim".
@@ -60,6 +60,16 @@ guests join by scanning a QR code with their phones.
   the elf silently draws on it: devil horns, buck teeth, a mustache, a unibrow, glasses, a clown nose and more.
   It's a secret: no captions, and the victim's own phone never shows the doodles. Doodles stay all night
   (up to 4 at a time). No selfie? The elf draws on their initial instead.
+- **🧒 Kids mode** (tick it at the top of the main screen): every phone makes the called numbers glow with a
+  pointing hand, numbers that weren't called can't be marked, the SANTA BINGO button lights up gold when a kid
+  really has it, each ball is said twice, there are no roasts or 🤡 (just "Not yet! Good try!"), the elf only
+  draws friendly doodles and never touches a board, and putting the elf on the shelf is always a silly dare.
+  Each phone also has its own **Kid helper** switch for when Kids mode is off.
+- **🎁 One gift each**: someone who already won waits (their button says so) until everyone has a gift; the Gift
+  Board shows who is still waiting.
+- **🎵 Music** (in **🔊 Voice**): real classic Christmas songs from YouTube by default (or paste your own YouTube or
+  Spotify link), the simple built-in carols, or Off if you play your own music. YouTube gets quiet by itself
+  while the caller talks.
 - **Quick-start tour:** the first time someone joins on their phone, a short tour spotlights each part of the screen
   with a pointing arrow (the ball, tapping to mark, the win pattern, SANTA BINGO, Review calls, gifts, the elf).
   They can **Skip** at any step. It only shows once per phone; **❓ How to play** at the bottom replays it.
