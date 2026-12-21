@@ -8,6 +8,7 @@ const Tunes = {
   on: localStorage.getItem('santaBingoTunesOn') !== 'off',
   vol: (() => { const v = parseFloat(localStorage.getItem('santaBingoMusicVol')); return isNaN(v) ? 0.5 : v; })(),
   duckWhen: () => false,
+  ch: (() => { try { return new BroadcastChannel('santa-bingo-music'); } catch { return null; } })(), // talks to the music tab
   yt: null, ytReady: false, ytLoading: false, started: false, built: '',
 
   // understands youtube.com/watch?v=…&list=…, youtube.com/playlist?list=…, youtu.be/…, music.youtube.com/…,
@@ -40,7 +41,10 @@ const Tunes = {
 
   // called on every click on the main screen (browsers only allow music after a click)
   start() { this.started = true; this.apply(); },
+  // "YouTube in its own tab": the game screen shows nothing, the music plays in another tab
+  openTab() { this.tabWin = window.open('/music', 'santaBingoMusic'); },
   apply() {
+    if (this.ch) this.ch.postMessage(this.on && this.src === 'tab' ? { play: true, vol: this.target() } : { stop: true });
     // the built-in music box only plays when it's the chosen source
     Music.vol = this.vol;
     const builtinOn = this.on && this.src === 'builtin';
@@ -96,6 +100,7 @@ const Tunes = {
   },
   target() { return Math.round(this.vol * 100 * (this.duckWhen() ? 0.2 : 1)); },
   tick() { // smooth volume dips under the caller's voice
+    if (this.on && this.src === 'tab' && this.ch && (this.n = (this.n || 0) + 1) % 2 === 0) this.ch.postMessage({ vol: this.target() });
     if (!this.yt || !this.ytReady || !this.on) return;
     try {
       const now = this.yt.getVolume(), want = this.target();
@@ -105,6 +110,7 @@ const Tunes = {
   nowPlaying() {
     if (!this.on) return 'Music is off.';
     if (!this.started) return 'Click anywhere on this screen to start the music.';
+    if (this.src === 'tab') return 'Playing in its own tab (nothing shows here). Not hearing it? Click the 🎵 music tab, press ▶, then come back to this tab.';
     if (this.src === 'builtin') return Music.songName ? `Now playing: ${Music.songName} 🎶` : 'Starting…';
     if (this.src === 'spotify') return this.current() ? 'Press ▶ on the little Spotify player in the corner. Sign in to Spotify in this browser for full songs.' : 'Paste a Spotify playlist link above, then press Use this link.';
     try { const d = this.yt && this.ytReady && this.yt.getVideoData(); if (d && d.title) return `Now playing: ${d.title} 🎶`; } catch {}

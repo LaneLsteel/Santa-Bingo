@@ -20,6 +20,8 @@ body { margin: 0; font-family: 'Nunito', system-ui, sans-serif; color: #1b1b1b; 
 .logo { font-family: var(--title); font-size: 34px; line-height: 1; white-space: nowrap; }
 .logo .s { color: var(--col0); } .logo .a { color: var(--col1); } .logo .n { color: var(--col2); } .logo .t { color: var(--col3); } .logo .a2 { color: var(--col4); }
 .num { font-weight: 900; font-size: 30px; border: 4px solid #1b1b1b; border-radius: 14px; padding: 0 12px; white-space: nowrap; }
+.right { display: flex; align-items: center; gap: 10px; }
+.qr { width: .85in; height: .85in; display: block; }
 .who { font-weight: 800; font-size: 17px; margin: 6px 0 8px; display: flex; gap: 14px; align-items: baseline; }
 .who .line { flex: 1; border-bottom: 2px solid #1b1b1b; font-size: 22px; font-weight: 900; padding-left: 6px; min-height: 26px; }
 .who .game { font-size: 13px; opacity: .7; white-space: nowrap; }
@@ -52,13 +54,13 @@ const logo = '<span class="s">S</span><span class="a">A</span><span class="n">N<
   if (!r.ok || !d.boards.length) { document.getElementById('out').innerHTML = '<div class="empty">No paper boards yet.<br>Make some from the main screen: 📄 Paper boards.</div>'; return; }
   document.getElementById('title').textContent = `${d.boards.length} paper board${d.boards.length > 1 ? 's' : ''} — ${d.name}`;
   const board = b => `<div class="board">
-    <div class="top"><div class="logo">${logo}</div><div class="num">Board #${b.number}</div></div>
+    <div class="top"><div class="logo">${logo}</div><div class="right"><div class="num">Board #${b.number}</div><img class="qr" alt="" src="/qr.svg?text=${encodeURIComponent('SANTABINGO:' + d.code + ':' + b.number)}"></div></div>
     <div class="who">Name: <span class="line">${/^Board \d+$/.test(b.name) ? '' : esc(b.name)}</span><span class="game">${esc(d.name)}</span></div>
     <div class="grid">
       ${['var(--col0)', 'var(--col1)', 'var(--col2)', 'var(--col3)', 'var(--col4)'].map((c, i) => `<div class="h" style="background:${c}">${'SANTA'[i]}</div>`).join('')}
       ${b.card.map((x, i) => x === 0 ? '<div class="c free"><b>⭐</b>FREE</div>' : `<div class="c">${x}</div>`).join('')}
     </div>
-    <div class="tip">Color in each number when it's called. Got the pattern? YELL “SANTA BINGO!” and tell them your board number: <b>#${b.number}</b></div>
+    <div class="tip">Color in each number when it's called. Got the pattern? YELL “SANTA BINGO!” and show your board (the master phone scans the code) or say your number: <b>#${b.number}</b></div>
   </div>`;
   let html = '';
   for (let i = 0; i < d.boards.length; i += 2) html += `<div class="sheet">${board(d.boards[i])}${d.boards[i + 1] ? board(d.boards[i + 1]) : ''}</div>`;

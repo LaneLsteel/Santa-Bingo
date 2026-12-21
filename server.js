@@ -250,6 +250,22 @@ function newCard() {
 const label = n => `${LETTERS[Math.floor((n - 1) / 15)]}${n}`;
 
 // ---------- claim checking ----------
+function paperClaim(g, number) {
+  const p = Object.values(g.players).find(x => x.paper && String(x.paper) === String(number).replace(/\D/g, ''));
+  if (!p) return { status: 404, body: { error: `There is no paper board #${number}.` } };
+  if (p.blackout) return { status: 409, body: { error: `${p.name} is blacked out already.` } };
+  if (p.pendingClaim) return { status: 409, body: { error: 'That board is already being checked!' } };
+  if (!g.drawn.length) return { status: 409, body: { error: 'No numbers have been drawn yet!' } };
+  if (g.oneGift && p.gifts > 0 && waitingForGift(g).length) return { status: 409, body: { error: `${p.name} already got a gift! (One gift each is on.)` } };
+  p.marks = [FREE, ...p.card.map((n, i) => i).filter(i => i !== FREE && g.drawn.includes(p.card[i]))]; // a paper board "has" every called number
+  p.pendingClaim = true;
+  g.review = null;
+  const c = checkClaim(g, p);
+  c.yelled = true; c.paper = p.paper; // you heard them yell it, that's why you're checking the board
+  g.claims.push(c);
+  broadcast(g.code);
+  return { status: 200, body: { ok: true, name: p.name, number: p.paper } };
+}
 function readyToWin(game, player) {
   if (player.blackout || player.pendingClaim) return false;
   const drawn = new Set(game.drawn);
@@ -468,7 +484,7 @@ function hostView(g) {
       id: p.id, name: p.name, gifts: p.gifts || 0, falseClaims: p.falseClaims || 0,
       forfeits: p.forfeits || 0, blackout: !!p.blackout, online: onlineCount(g.code, p.id) > 0, marked: p.marks.length - 1,
       card: p.card, marks: p.marks, pendingClaim: !!p.pendingClaim, pranked: p.pranked || 0, elfHits: p.elfHits || 0, joinedAt: p.joinedAt || 0,
-      photoV: p.photoV || 0, doodles: p.doodles || [], paper: p.paper || 0,
+      photoV: p.photoV || 0, doodles: p.doodles || [], paper: p.paper || 0, master: g.master === p.id,
       notCalled: p.paper ? 0 : p.marks.filter(i => i !== FREE && !g.drawn.includes(p.card[i])).length, // 🕵️ hint for the game master
     })).sort((a, b) => b.gifts - a.gifts || a.name.localeCompare(b.name)),
     claim: g.claims[0] || null,
@@ -494,6 +510,10 @@ function playerView(g, pid) {
     current: g.current, drawnCount: g.drawn.length, drawn: g.drawn,
     kids: !!g.kids, oneGift: !!g.oneGift, readyToWin: readyToWin(g, p),
     giftWait: !!(g.oneGift && p.gifts > 0 && waitingForGift(g).length),
+    master: g.master === pid ? {
+      players: Object.values(g.players).map(x => ({ id: x.id, name: x.name, paper: x.paper || 0, busy: !!(x.pendingClaim || x.blackout) })).sort((a, b) => (a.paper - b.paper) || a.name.localeCompare(b.name)),
+      ask: c && c.yelled === null ? { claimId: c.claimId, name: c.name } : null,
+    } : null,
     berserk: g.berserk && g.berserk.until > Date.now() ? { id: g.berserk.id, isMe: g.berserk.pid === pid, name: g.berserk.name, left: g.berserk.until - Date.now() } : null,
     me: { id: p.id, name: p.name, card: p.card, marks: p.marks, gifts: p.gifts || 0, blackout: !!p.blackout, pendingClaim: !!p.pendingClaim, falseClaims: p.falseClaims || 0, reviewsLeft: p.reviewsLeft ?? 1, notice: p.notice || null, frozenLeft: Math.max(0, (p.frozenUntil || 0) - Date.now()), photoV: p.photoV || 0, doodles: p.doodles || [] },
     claim: c ? {
@@ -912,20 +932,52 @@ const routes = {
     const { code, number } = await readBody(req);
     const g = G(code);
     if (!g) return json(res, 404, {});
-    const p = Object.values(g.players).find(x => x.paper && String(x.paper) === String(number).replace(/\D/g, ''));
-    if (!p) return json(res, 404, { error: `There is no paper board #${number}.` });
+    const r = paperClaim(g, number);
+    json(res, r.status, r.body);
+  },
+
+  // ---------- the master phone (a grown-up helper walking around with a phone) ----------
+  'POST /api/host/master': async (req, res) => {
+    const { code, playerId } = await readBody(req);
+    const g = G(code);
+    if (!g) return json(res, 404, {});
+    const p = playerId ? P(g, playerId) : null;
+    if (playerId && (!p || p.paper)) return json(res, 400, { error: 'Pick someone with a phone.' });
+    g.master = p ? p.id : null;
+    broadcast(code);
+    json(res, 200, { master: p ? p.name : null });
+  },
+  // scan / type a paper board, or pick a phone player: their board goes up on the TV to be checked
+  'POST /api/master/check': async (req, res) => {
+    const { code, playerId, paper, target } = await readBody(req);
+    const g = G(code);
+    if (!g || !g.master || g.master !== playerId) return json(res, 403, { error: 'Only the master phone can do that.' });
+    if (paper != null) { const r = paperClaim(g, paper); return json(res, r.status, r.body); }
+    const p = P(g, target);
+    if (!p) return json(res, 404, { error: 'Player not found' });
+    if (p.paper) { const r = paperClaim(g, p.paper); return json(res, r.status, r.body); }
     if (p.blackout) return json(res, 409, { error: `${p.name} is blacked out already.` });
-    if (p.pendingClaim) return json(res, 409, { error: 'That board is already being checked!' });
+    if (p.pendingClaim) return json(res, 409, { error: `${p.name} is already being checked!` });
     if (!g.drawn.length) return json(res, 409, { error: 'No numbers have been drawn yet!' });
-    if (g.oneGift && p.gifts > 0 && waitingForGift(g).length) return json(res, 409, { error: `${p.name} already got a gift! (One gift each is on.)` });
-    p.marks = [FREE, ...p.card.map((n, i) => i).filter(i => i !== FREE && g.drawn.includes(p.card[i]))]; // a paper board "has" every called number
     p.pendingClaim = true;
     g.review = null;
     const c = checkClaim(g, p);
-    c.yelled = true; c.paper = p.paper; // you heard them yell it, that's why you're typing the number in
+    c.yelled = true; c.byMaster = true; // the master phone heard them yell it
     g.claims.push(c);
     broadcast(code);
     json(res, 200, { ok: true, name: p.name });
+  },
+  // answer "did they yell it?" from the master phone
+  'POST /api/master/yelled': async (req, res) => {
+    const { code, playerId, claimId, yelled } = await readBody(req);
+    const g = G(code);
+    if (!g || !g.master || g.master !== playerId) return json(res, 403, { error: 'Only the master phone can do that.' });
+    const c = g.claims[0];
+    if (!c || c.claimId !== claimId || c.yelled !== null) return json(res, 409, { error: 'Already decided' });
+    if (yelled) c.yelled = true;
+    else { c.yelled = false; c.verdict = 'forfeit'; applyClaim(g, c); g.claims.shift(); }
+    broadcast(code);
+    json(res, 200, { ok: true });
   },
 
   // the sugar-rush elf: for a whole minute he marks and un-marks spaces on one board at random speeds
@@ -1081,6 +1133,7 @@ const routes = {
     const g = G(code);
     if (P(g, playerId)) {
       delete g.players[playerId];
+      if (g.master === playerId) g.master = null;
       if (g.elf && g.elf.holder === playerId) elfSendRandom(g, playerId);
       g.claims = g.claims.filter(c => c.playerId !== playerId);
       broadcast(code);
@@ -1131,6 +1184,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/' || p === '/index.html') { countVisit(req, res, 'home'); return serveFile(res, 'index.html'); }
     if (/^\/host\/[A-Z0-9]+$/i.test(p)) { countVisit(req, res, 'tv'); return serveFile(res, 'host.html'); }
     if (/^\/print\/[A-Z0-9]+$/i.test(p)) return serveFile(res, 'print.html');
+    if (p === '/music') return serveFile(res, 'music.html');
     if (/^\/play\/[A-Z0-9]+$/i.test(p)) { countVisit(req, res, 'phone'); return serveFile(res, 'play.html'); }
     if (p === '/play') { countVisit(req, res, 'phone'); return serveFile(res, 'play.html'); }
     return serveFile(res, p.slice(1));

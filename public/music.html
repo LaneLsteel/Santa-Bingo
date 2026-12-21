@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🎵 Santa Bingo music</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { min-height: 100vh; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+  .wrap { max-width: 560px; }
+  h1 { font-family: var(--title); color: var(--gold); font-size: 48px; margin: 0 0 6px; }
+  p { font-weight: 800; font-size: 18px; }
+  #player { margin: 16px auto; border: 4px solid var(--gold); border-radius: 14px; overflow: hidden; width: 320px; height: 320px; }
+  #player iframe { display: block; }
+  #now { font-weight: 900; color: var(--gold); min-height: 24px; }
+  .btn { font-size: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎵 Christmas music</h1>
+  <p>This tab plays the music for Santa Bingo. Leave it open and <b>switch back to the game tab</b>. It gets quieter by itself while the caller talks.</p>
+  <div id="player"><div id="yt"></div></div>
+  <div id="now">Loading…</div>
+  <p><button class="btn green" id="go" style="display:none">▶ Start the music</button></p>
+</div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const DEFAULT = 'https://www.youtube.com/playlist?list=PL7Sv7aQs2p0U6acfljozxXAFXKUd1El7g';
+function parse(url) {
+  let u; try { u = new URL(/^https?:/i.test(url) ? url : 'https://' + url); } catch { return null; }
+  if (!/youtu\.?be/i.test(u.hostname)) return null;
+  const list = u.searchParams.get('list'); let v = u.searchParams.get('v');
+  if (!v && /youtu\.be$/i.test(u.hostname)) v = u.pathname.slice(1);
+  return list || v ? { list, v } : null;
+}
+const want = parse(localStorage.getItem('santaBingoTunesUrl') || '') || parse(DEFAULT);
+let yt = null, ready = false, vol = 50, target = 50;
+function onYouTubeIframeAPIReady() {
+  const vars = { autoplay: 1, controls: 1, playsinline: 1, rel: 0, origin: location.origin };
+  if (want.list) Object.assign(vars, { listType: 'playlist', list: want.list }); else Object.assign(vars, { loop: 1, playlist: want.v });
+  const opts = { width: 320, height: 320, playerVars: vars, events: {
+    onReady: e => { ready = true; try { if (want.list) { e.target.setShuffle(true); e.target.setLoop(true); } e.target.setVolume(target); e.target.playVideo(); } catch {} setTimeout(check, 2500); },
+    onStateChange: e => { if (e.data === 1) document.getElementById('go').style.display = 'none'; if (e.data === 0 && !want.list) e.target.playVideo(); show(); },
+    onError: e => { try { if (want.list) e.target.nextVideo(); } catch {} },
+  } };
+  if (want.v) opts.videoId = want.v;
+  yt = new YT.Player('yt', opts);
+}
+// browsers sometimes need one click before music can start
+function check() { try { if (yt.getPlayerState() !== 1) document.getElementById('go').style.display = ''; } catch {} }
+document.getElementById('go').onclick = () => { try { yt.playVideo(); } catch {} };
+function show() { try { const d = yt.getVideoData(); document.getElementById('now').textContent = d && d.title ? `Now playing: ${d.title} 🎶` : ''; } catch {} }
+// the game tab sends the volume it wants (lower while the caller talks)
+const ch = new BroadcastChannel('santa-bingo-music');
+ch.onmessage = e => { if (e.data && typeof e.data.vol === 'number') target = e.data.vol; if (e.data && e.data.stop && ready) { try { yt.pauseVideo(); } catch {} } if (e.data && e.data.play && ready) { try { yt.playVideo(); } catch {} } };
+setInterval(() => {
+  if (!ready) return;
+  try { const now = yt.getVolume(); if (Math.abs(now - target) > 1) yt.setVolume(Math.round(now + (target - now) * (target < now ? 0.6 : 0.25))); } catch {}
+}, 150);
+setInterval(show, 3000);
+</script>
+</body>
+</html>

@@ -76,6 +76,14 @@ guests join by scanning a QR code with their phones.
   with 2 big boards per sheet, each with a board number. When a paper player yells SANTA BINGO, type their board number
   in the 📄 box under the buttons: the TV checks it against the called numbers. Paper boards keep the same card every
   round, so you only print once.
+- **How-to-play walkthrough:** right after someone joins, a walkthrough plays by itself on their phone (spotlight +
+  arrow on each part of the screen, a teaser about the Naughty Elf). **I know how to play** closes it; ⏸ pauses it.
+- **🎮 Waiting-room games:** before the first ball, phones can play **Pong** or **Tic-Tac-Toe** against the elf. The game
+  closes by itself the moment the first ball is drawn.
+- **👑 Master phone:** click a name on the Gift Board → **Make master phone**. That phone can **📸 scan the QR code** on a
+  paper board (or type its number) to put it up on the TV, check any phone player, and answer "did they yell it?".
+- **🎵 YouTube in its own tab:** in 🔊 Voice, pick this to play the music in a separate browser tab, so nothing shows on
+  the game screen (it still gets quieter while the caller talks).
 - **🎁 One gift each**: someone who already won waits (their button says so) until everyone has a gift; the Gift
   Board shows who is still waiting.
 - **🎵 Music** (in **🔊 Voice**): real classic Christmas songs from YouTube by default (or paste your own YouTube or

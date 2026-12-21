@@ -362,7 +362,7 @@
     <h2 id="peekTitle"></h2>
     <div class="card" id="peekCard"></div>
     <div class="peekinfo" id="peekInfo"></div>
-    <div class="btns"><button class="btn sugar" id="sugarBtn" title="For someone who taps everything and waits for the check">🍭 Unleash the sugar-rush elf</button> <button class="btn gold" id="closePeek">Close (act natural)</button></div>
+    <div class="btns"><button class="btn ghost" id="masterBtn" title="A grown-up helper's phone: can scan paper boards, check anyone, and answer did-they-yell">👑 Make master phone</button> <button class="btn sugar" id="sugarBtn" title="For someone who taps everything and waits for the check">🍭 Unleash the sugar-rush elf</button> <button class="btn gold" id="closePeek">Close (act natural)</button></div>
   </div>
 </div>
 
@@ -404,11 +404,13 @@
     <h3>🎵 Christmas music</h3>
     <div class="msrc" id="msrc">
       <label><input type="radio" name="msrc" value="youtube"><span>YouTube <small>Real classic Christmas songs. Paste your own YouTube playlist or video link, or leave it empty for ours. Gets quiet by itself while the caller talks.</small></span></label>
+      <label><input type="radio" name="msrc" value="tab"><span>YouTube in its own tab <small>Same music, but nothing shows on this screen: it plays in a separate browser tab. Leave that tab open and come back here.</small></span></label>
       <label><input type="radio" name="msrc" value="spotify"><span>Spotify <small>Paste a Spotify playlist link. Press ▶ in the little player. Sign in to Spotify in this browser for full songs (otherwise 30-second clips).</small></span></label>
       <label><input type="radio" name="msrc" value="builtin"><span>Simple music-box carols <small>Built in, no internet needed.</small></span></label>
       <label><input type="radio" name="msrc" value="off"><span>Off <small>Playing your own music (Pandora, Alexa, a Bluetooth speaker…).</small></span></label>
     </div>
     <div class="mlink" id="mlinkRow"><input type="url" id="mlink" placeholder="Paste a YouTube or Spotify link (optional for YouTube)"><button class="btn green small" id="mlinkGo" type="button">Use this link</button></div>
+    <div class="mlink" id="mtabRow"><button class="btn gold small" id="mtabOpen" type="button">🎵 Open the music tab again</button></div>
     <div class="vrow">🔈 <input type="range" id="musicVol" min="0" max="1" step="0.05"> 🔊</div>
     <div class="vnote" id="musicNow"></div>
     <button class="btn gold" id="voiceClose">Done</button>
@@ -422,7 +424,7 @@
     <div>For kids (or anyone) without a phone. Each board gets a number. When they yell SANTA BINGO, type their board number into the 📄 box under the buttons and the TV checks it against the called numbers.</div>
     <div class="row">How many? <input id="paperCount" type="number" min="1" max="60" value="10" style="width:5em"></div>
     <div>…or type names (one per line, optional; the name is printed on the board):</div>
-    <textarea id="paperNames" placeholder="Emma&#10;Liam&#10;Ava"></textarea>
+    <textarea id="paperNames" placeholder="Penny&#10;Jessie&#10;Otto"></textarea>
     <div class="row"><button class="btn green" id="paperMake">Make boards &amp; print 🖨️</button> <button class="btn ghost" id="paperPrintAll">Print all again</button> <button class="btn gold" id="paperClose">Done</button></div>
     <div class="have" id="paperHave"></div>
   </div>
@@ -562,7 +564,7 @@ function render(s) {
     <div class="p ${p.blackout ? 'out' : ''}" onclick="peek('${p.id}')">
       ${p.paper ? `<span class="paper" title="paper board">📄#${p.paper}</span>` : `<span class="dot ${p.online ? 'on' : ''}" title="${p.online ? 'connected' : 'not connected'}"></span>`}
       ${faceHTML(p, { size: s.players.length > 60 ? '2.4vh' : s.players.length > 24 ? '3.2vh' : '4.6vh' })}
-      <span class="nm">${esc(p.name)}</span>
+      <span class="nm">${p.master ? '<span title="master phone">👑</span> ' : ''}${esc(p.name)}</span>
       ${p.forfeits ? `<span title="didn't yell it">🤐${p.forfeits > 1 ? '×' + p.forfeits : ''}</span>` : ''}
       ${p.falseClaims ? `<span title="false bingos">🤡${p.falseClaims > 1 ? '×' + p.falseClaims : ''}</span>` : ''}
       ${p.blackout ? '<span title="blacked out — no more gifts">⭐ OUT</span>' : ''}
@@ -969,7 +971,8 @@ function showMusic() {
   const off = !Tunes.on || Tunes.src === 'off';
   $('musicBtn').textContent = off ? '🔇 Music off' : '🎵 Music on';
   document.querySelectorAll('#msrc input').forEach(r => (r.checked = r.value === (Tunes.on ? Tunes.src : 'off')));
-  $('mlinkRow').style.display = Tunes.on && (Tunes.src === 'youtube' || Tunes.src === 'spotify') ? 'flex' : 'none';
+  $('mlinkRow').style.display = Tunes.on && (Tunes.src === 'youtube' || Tunes.src === 'spotify' || Tunes.src === 'tab') ? 'flex' : 'none';
+  $('mtabRow').style.display = Tunes.on && Tunes.src === 'tab' ? 'flex' : 'none';
   $('mlink').placeholder = Tunes.src === 'spotify' ? 'Paste a Spotify playlist link here' : 'Paste a YouTube playlist or video link (optional)';
   if (document.activeElement !== $('mlink')) $('mlink').value = Tunes.url;
   $('musicVol').value = Tunes.vol;
@@ -981,10 +984,12 @@ $('musicBtn').onclick = () => {
   Tunes.on = !Tunes.on; Tunes.save(); Tunes.start(); showMusic();
   toast(Tunes.on ? '🎵 Christmas music on' : 'Music off');
 };
+$('mtabOpen').onclick = () => Tunes.openTab();
 $('tunesHide').onclick = () => { Tunes.on = false; Tunes.save(); Tunes.apply(); showMusic(); toast('Music off (turn it back on with 🎵 Music)'); };
 $('msrc').addEventListener('change', e => {
   const v = e.target.value;
   if (v === 'off') Tunes.on = false; else { Tunes.on = true; Tunes.src = v; }
+  if (v === 'tab') { if (Tunes.parse(Tunes.url)?.kind === 'spotify') Tunes.url = ''; Tunes.save(); Tunes.openTab(); toast('🎵 Music opened in its own tab. Press ▶ there if needed, then come back to this tab.'); }
   if (v === 'spotify' && !Tunes.parse(Tunes.url)?.kind?.startsWith('spotify')) Tunes.url = Tunes.parse(Tunes.url)?.kind === 'spotify' ? Tunes.url : '';
   if (v === 'youtube' && Tunes.parse(Tunes.url)?.kind === 'spotify') Tunes.url = '';
   Tunes.save(); Tunes.start(); showMusic();
@@ -992,7 +997,8 @@ $('msrc').addEventListener('change', e => {
 $('mlinkGo').onclick = () => {
   const url = $('mlink').value.trim(), got = Tunes.parse(url);
   if (url && !got) return toast('Hmm, that doesn’t look like a YouTube or Spotify link.');
-  if (got) Tunes.src = got.kind;
+  if (got) Tunes.src = got.kind === 'youtube' && Tunes.src === 'tab' ? 'tab' : got.kind;
+  if (Tunes.src === 'tab') { Tunes.url = url; Tunes.save(); Tunes.openTab(); }
   Tunes.url = url; Tunes.on = true; Tunes.save(); Tunes.start(); showMusic();
   toast(got ? `🎵 Playing your ${got.kind === 'spotify' ? 'Spotify' : 'YouTube'} link!` : '🎵 Playing our classic Christmas playlist');
 };
@@ -1048,6 +1054,8 @@ function renderPeek(rebuild) {
   $('peekTitle').innerHTML = `${faceHTML(p, { size: '1.4em' })} ${esc(p.name)}'s board${p.paper ? ` (📄 #${p.paper})` : ''}`;
   $('peekInfo').textContent = p.paper ? 'Paper board: they color it in on paper. Check it with the 📄 box when they yell.' : p.notCalled ? `🕵️ ${p.notCalled} marked space${p.notCalled > 1 ? 's were' : ' was'} never called.` : '';
   $('sugarBtn').style.display = p.paper ? 'none' : '';
+  $('masterBtn').style.display = p.paper ? 'none' : '';
+  $('masterBtn').textContent = p.master ? '👑 Remove master phone' : '👑 Make master phone';
   const box = $('peekCard');
   if (rebuild || box.dataset.pid !== p.id || box.dataset.card !== p.card.join()) {
     box.dataset.pid = p.id; box.dataset.card = p.card.join();
@@ -1080,7 +1088,11 @@ function showPaperHave() {
   $('paperHave').textContent = l.length ? `${l.length} paper board${l.length > 1 ? 's' : ''} so far: ` + l.map(p => `#${p.paper} ${p.name}`).join(', ') : 'No paper boards yet.';
   $('paperPrintAll').style.display = l.length ? '' : 'none';
 }
-$('paperBtn').onclick = () => { showPaperHave(); $('paperOverlay').classList.add('show'); };
+$('paperBtn').onclick = () => {
+  if (!$('paperNames').value) $('paperNames').value = localStorage.getItem('santaBingoPaperNames') ?? 'Penny\nJessie\nOtto';
+  showPaperHave(); $('paperOverlay').classList.add('show');
+};
+$('paperNames').oninput = () => localStorage.setItem('santaBingoPaperNames', $('paperNames').value);
 $('paperClose').onclick = () => $('paperOverlay').classList.remove('show');
 $('paperPrintAll').onclick = () => window.open(`/print/${CODE}`, '_blank');
 $('paperMake').onclick = async () => {
@@ -1091,7 +1103,7 @@ $('paperMake').onclick = async () => {
   try {
     const r = await api('/api/host/paper', { code: CODE, count, names });
     const nums = r.made;
-    $('paperNames').value = '';
+    $('paperNames').value = ''; // (the list is remembered for next time in this browser)
     toast(`📄 Made ${nums.length} paper board${nums.length > 1 ? 's' : ''} (#${nums[0]}${nums.length > 1 ? '–' + nums[nums.length - 1] : ''})`);
     const url = `/print/${CODE}?auto=1`;
     if (win) win.location = url; else window.open(url, '_blank');
@@ -1103,6 +1115,16 @@ $('paperChk').onsubmit = async e => {
   if (!num) return $('paperNum').focus();
   try { const r = await api('/api/host/paperclaim', { code: CODE, number: num }); $('paperNum').value = ''; toast(`📄 Checking board #${num.replace(/\D/g, '')} (${r.name})…`); }
   catch (err) { toast(err.message); }
+};
+
+$('masterBtn').onclick = async () => {
+  const p = state && state.players.find(x => x.id === peekId);
+  if (!p) return;
+  try {
+    await api('/api/host/master', { code: CODE, playerId: p.master ? null : p.id });
+    toast(p.master ? 'No master phone now' : `👑 ${p.name}'s phone is the master phone! They can scan paper boards and check anyone.`);
+    closePeek();
+  } catch (err) { toast(err.message); }
 };
 
 // ---------- the sugar-rush elf ----------
