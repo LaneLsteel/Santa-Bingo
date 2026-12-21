@@ -70,7 +70,7 @@ function elfAnimate(cardEl, ev, onDeed) {
     const move = (x, y, ms) => { elf.style.transition = `left ${ms}ms ease-in-out, top ${ms}ms ease-in-out`; elf.style.left = x + 'px'; elf.style.top = y + 'px'; };
     const wait = ms => new Promise(r => setTimeout(r, ms));
     elf.style.left = '-80px'; elf.style.top = (window.innerHeight - 120) + 'px';
-    Sound.sneak();
+    Sound.elfLaugh(0.4); // creepy giggle as he sneaks across the board
     if (navigator.vibrate) navigator.vibrate([40, 60, 40, 60, 40]);
     (async () => {
       await wait(30);

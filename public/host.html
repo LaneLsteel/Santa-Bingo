@@ -800,10 +800,10 @@ function renderElf(s) {
       scene.className = 'elfscene' + (state && state.claim ? ' corner' : '');
       // the drawing itself is silent: no captions, no voice, just the elf scribbling
       scene.innerHTML = `<div class="art">${faceHTML(victim, { size: '100%', doodles: ev.doodles, drawNew: ev.doodle })}<span class="pen">🧝✏️</span></div>`;
-      await Voice.say(ev.fromName ? `Uh oh! ${ev.fromName} sent the naughty elf to ${ev.toName}!` : `Uh oh! The naughty elf is sneaking onto ${ev.toName}'s board!`, 1);
+      // no announcement: just a creepy giggle while he scribbles (who did he get?!)
       document.body.appendChild(scene);
-      Sound.unlock(); Sound.sneak();
-      await sleep(3600);
+      Sound.unlock(); const laugh = Sound.elfLaugh();
+      await sleep(Math.max(3600, laugh * 1000 + 800));
       scene.classList.add('bye');
       setTimeout(() => scene.remove(), 500);
     });
@@ -858,7 +858,7 @@ if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged
 showVoice();
 
 // ---------- background music ----------
-Music.duckWhen = () => Voice.busy || !!(state && (state.claim || state.review)) || $('awardsOverlay').classList.contains('show');
+Music.duckWhen = () => Voice.busy || Sound.laughing || !!(state && (state.claim || state.review)) || $('awardsOverlay').classList.contains('show');
 function showMusic() {
   $('musicBtn').textContent = Music.on ? '🎵 Music on' : '🔇 Music off';
   $('musicOnChk').checked = Music.on; $('musicVol').value = Music.vol;

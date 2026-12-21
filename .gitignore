@@ -4,3 +4,4 @@ backup-before-bugfix/
 .claude/
 orig/
 *.log
+stats-data.json*

@@ -182,6 +182,80 @@ Sound.sneak = function () {
   [196, 233, 196, 262, 196, 233, 294, 262].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.18, i * 0.27));
 };
 
+// creepy little-elf giggle ("hee-hee-hee-hee... heh-heh... heeeee") made live in the browser, with an echo.
+// Returns how long it lasts in seconds. Sound.laughing stays true while it plays (the music ducks under it).
+Sound.elfLaugh = function (vol = 0.55) {
+  this.unlock();
+  const ctx = this.ctx, t0 = ctx.currentTime + 0.05;
+  // the giggle: [start (s), length (s), pitch (Hz)]
+  const syl = [];
+  let t = 0;
+  [880, 850, 820, 800, 770, 745, 720].forEach((f, i) => { syl.push([t, 0.085, f]); t += 0.125 - i * 0.004; });
+  t += 0.32;
+  [560, 540, 525].forEach(f => { syl.push([t, 0.11, f]); t += 0.19; });
+  t += 0.12;
+  syl.push([t, 0.95, 640]); // the long, sinister "heeeeee"
+  const total = t + 0.95;
+
+  const out = ctx.createGain(); out.gain.value = vol * 0.55; out.connect(ctx.destination);
+  // echo, so it sounds like it's coming from somewhere in the room
+  const wet = ctx.createGain(); wet.gain.value = 0.5; wet.connect(out);
+  [[0.19, 0.4], [0.31, 0.3]].forEach(([dt, fb]) => {
+    const d = ctx.createDelay(1); d.delayTime.value = dt;
+    const g = ctx.createGain(); g.gain.value = fb;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+    wet.connect(d); d.connect(lp).connect(g).connect(d); lp.connect(out);
+  });
+  // a little grit
+  const shaper = ctx.createWaveShaper(); const curve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(2.2 * x); }
+  shaper.curve = curve;
+  const mix = ctx.createGain(); mix.gain.value = 0.9;
+  shaper.connect(mix); mix.connect(out); mix.connect(wet);
+  // vowel "eh/ee" shaped for a tiny creature's mouth
+  const env = ctx.createGain(); env.gain.value = 0;
+  [[690, 4, 1], [2390, 9, 0.7], [3220, 11, 0.45]].forEach(([f, q, g]) => {
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+    const gg = ctx.createGain(); gg.gain.value = g * 2.2; env.connect(bp).connect(gg).connect(shaper);
+  });
+  // the voice: a buzzy tone, plus a ghostly one an octave lower that slowly beats against it
+  const v1 = ctx.createOscillator(); v1.type = 'sawtooth';
+  const v2 = ctx.createOscillator(); v2.type = 'triangle';
+  const g2 = ctx.createGain(); g2.gain.value = 0.45;
+  v1.connect(env); v2.connect(g2).connect(env);
+  const vib = ctx.createOscillator(); vib.frequency.value = 9;
+  const vibAmt = ctx.createGain(); vibAmt.gain.value = 22;
+  vib.connect(vibAmt); vibAmt.connect(v1.frequency);
+  const vib2 = ctx.createGain(); vib2.gain.value = 11; vib.connect(vib2); vib2.connect(v2.frequency);
+  // breathy "h" at the start of every giggle
+  const nb = ctx.createBuffer(1, ctx.sampleRate * 0.12, ctx.sampleRate), nd = nb.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  syl.forEach(([s, len, f], i) => {
+    const a = t0 + s, last = i === syl.length - 1;
+    v1.frequency.setValueAtTime(f, a);
+    v2.frequency.setValueAtTime(f / 2 + 2.5, a);
+    if (last) { // rises, then slides down and fades away
+      v1.frequency.linearRampToValueAtTime(f * 1.18, a + 0.3); v1.frequency.exponentialRampToValueAtTime(f * 0.62, a + len);
+      v2.frequency.linearRampToValueAtTime(f * 0.59 + 2.5, a + 0.3); v2.frequency.exponentialRampToValueAtTime(f * 0.31 + 2.5, a + len);
+      env.gain.setValueAtTime(0.0001, a); env.gain.linearRampToValueAtTime(0.5, a + 0.03);
+      env.gain.setValueAtTime(0.5, a + 0.35); env.gain.exponentialRampToValueAtTime(0.0001, a + len);
+    } else {
+      v1.frequency.exponentialRampToValueAtTime(f * 0.86, a + len);
+      env.gain.setValueAtTime(0.0001, a); env.gain.linearRampToValueAtTime(1, a + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0001, a + len);
+    }
+    const n = ctx.createBufferSource(); n.buffer = nb;
+    const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 3200; hp.Q.value = 0.8;
+    const ng = ctx.createGain(); ng.gain.setValueAtTime(0.0001, a - 0.03); ng.gain.linearRampToValueAtTime(0.22, a - 0.01); ng.gain.exponentialRampToValueAtTime(0.0001, a + 0.04);
+    n.connect(hp).connect(ng).connect(mix); n.start(a - 0.03); n.stop(a + 0.06);
+  });
+  [v1, v2, vib].forEach(o => { o.start(t0); o.stop(t0 + total + 0.05); });
+  setTimeout(() => out.disconnect(), (total + 2.5) * 1000); // let the echo ring out first
+  this.laughing = true; clearTimeout(this.laughTimer);
+  this.laughTimer = setTimeout(() => (this.laughing = false), (total + 1.2) * 1000);
+  return total;
+};
+
 // ---------- player photos + the elf's doodles ----------
 // doodles are drawn on a 100x100 face (photo is cropped square, face roughly centered)
 const DOODLES = {

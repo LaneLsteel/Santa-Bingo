@@ -532,6 +532,109 @@ function serveFile(res, file) {
 }
 
 // ---------- API ----------
+// ---------- hidden visitor counter (only you can see it, at /stats?key=YOUR_KEY) ----------
+// Set the secret key as STATS_KEY in Render's Environment settings. Without a key the page
+// only opens on the computer running the server (localhost). Note: on Render's free plan the
+// counts start over whenever the server restarts or gets a new version.
+const STATS_FILE = process.env.STATS_FILE || path.join(__dirname, 'stats-data.json');
+const STATS_KEY = process.env.STATS_KEY || '';
+let stats = { since: Date.now(), visits: { home: 0, tv: 0, phone: 0 }, devices: {}, joins: 0, gamesCreated: 0, peakOnline: 0, peakAt: 0, days: {}, recent: [], joined: [] };
+try { if (fs.existsSync(STATS_FILE)) stats = Object.assign(stats, JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'))); } catch {}
+let statsTimer = null;
+function saveStats() {
+  clearTimeout(statsTimer);
+  statsTimer = setTimeout(() => fs.writeFile(STATS_FILE + '.tmp', JSON.stringify(stats), e => { if (!e) fs.rename(STATS_FILE + '.tmp', STATS_FILE, () => {}); }), 1000);
+}
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: process.env.STATS_TZ || 'America/Chicago' });
+function deviceKind(ua = '') {
+  if (/iPhone/i.test(ua)) return 'iPhone';
+  if (/iPad/i.test(ua)) return 'iPad';
+  if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? 'Android phone' : 'Android tablet';
+  if (/Windows/i.test(ua)) return 'Windows PC';
+  if (/Macintosh/i.test(ua)) return 'Mac';
+  if (/CrOS/i.test(ua)) return 'Chromebook';
+  if (/bot|crawl|spider|preview|curl|wget/i.test(ua)) return 'bot';
+  return 'other';
+}
+// every phone/computer gets an anonymous id cookie so the same person isn't counted twice
+function countVisit(req, res, page) {
+  const ua = req.headers['user-agent'] || '';
+  const kind = deviceKind(ua);
+  if (kind === 'bot') return;
+  const m = /(?:^|;\s*)sbv=([a-z0-9]{8,20})/.exec(req.headers.cookie || '');
+  let vid = m && m[1];
+  if (!vid) {
+    vid = id(12);
+    const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+    res.setHeader('Set-Cookie', `sbv=${vid}; Max-Age=31536000; Path=/; SameSite=Lax; HttpOnly${secure}`);
+  }
+  const d = today();
+  const day = stats.days[d] || (stats.days[d] = { visits: 0, devices: [], joins: 0 });
+  stats.visits[page] = (stats.visits[page] || 0) + 1;
+  day.visits++;
+  if (!day.devices.includes(vid)) day.devices.push(vid);
+  if (!stats.devices[vid]) stats.devices[vid] = { first: Date.now(), kind };
+  stats.devices[vid].last = Date.now();
+  stats.recent.unshift({ t: Date.now(), page, kind, vid: vid.slice(0, 4) });
+  stats.recent.length = Math.min(stats.recent.length, 60);
+  saveStats();
+}
+function countJoin(g, name, req) {
+  stats.joins++;
+  const d = today(); const day = stats.days[d] || (stats.days[d] = { visits: 0, devices: [], joins: 0 }); day.joins++;
+  stats.joined.unshift({ t: Date.now(), game: g.name, name, kind: deviceKind(req.headers['user-agent']) });
+  stats.joined.length = Math.min(stats.joined.length, 200);
+  saveStats();
+}
+function countOnline() {
+  const now = new Set(clients.filter(c => c.role === 'player').map(c => c.code + c.playerId)).size;
+  if (now > stats.peakOnline) { stats.peakOnline = now; stats.peakAt = Date.now(); saveStats(); }
+  return now;
+}
+function statsPage(req, res, url) {
+  const ip = req.socket.remoteAddress || '';
+  const local = /^(::1|127\.|::ffff:127\.)/.test(ip) && !req.headers['x-forwarded-for'];
+  const ok = STATS_KEY ? url.searchParams.get('key') === STATS_KEY : local;
+  if (!ok) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); } // looks like nothing is here
+  const e = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const tz = process.env.STATS_TZ || 'America/Chicago';
+  const when = t => new Date(t).toLocaleString('en-US', { timeZone: tz, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const devs = Object.values(stats.devices);
+  const kinds = {}; devs.forEach(d => (kinds[d.kind] = (kinds[d.kind] || 0) + 1));
+  const online = countOnline();
+  const playersNow = Object.values(games).reduce((n, g) => n + Object.keys(g.players).length, 0);
+  const days = Object.entries(stats.days).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14);
+  const totalVisits = stats.visits.home + stats.visits.tv + stats.visits.phone;
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta http-equiv="refresh" content="30"><title>🎅 Stats</title>
+<style>body{font-family:system-ui,sans-serif;background:#0b3d2e;color:#fff;margin:0;padding:16px;max-width:760px;margin:auto}
+h1{font-size:24px;margin:4px 0 2px}.sub{opacity:.7;font-size:13px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.box{background:#13513d;border-radius:14px;padding:12px}.box b{display:block;font-size:30px;color:#f5c542}.box span{font-size:13px;opacity:.85}
+h2{font-size:17px;margin:20px 0 8px;color:#f5c542}table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #ffffff22}th{opacity:.7;font-weight:600}.tag{opacity:.75}</style></head><body>
+<h1>🎅 Santa Bingo — secret stats</h1>
+<div class="sub">Counting since ${e(when(stats.since))} · refreshes every 30 s · only you can see this page</div>
+<div class="grid">
+<div class="box"><b>${devs.length}</b><span>different phones &amp; computers</span></div>
+<div class="box"><b>${stats.joins}</b><span>times someone joined a game</span></div>
+<div class="box"><b>${totalVisits}</b><span>page visits (${stats.visits.phone} phone · ${stats.visits.tv} TV · ${stats.visits.home} home)</span></div>
+<div class="box"><b>${online}</b><span>playing right now (${playersNow} in games)</span></div>
+<div class="box"><b>${stats.peakOnline}</b><span>most playing at once${stats.peakAt ? ' · ' + e(when(stats.peakAt)) : ''}</span></div>
+<div class="box"><b>${stats.gamesCreated}</b><span>games created</span></div>
+</div>
+<h2>Devices</h2><div>${Object.entries(kinds).map(([k, n]) => `${e(k)}: <b>${n}</b>`).join(' · ') || 'none yet'}</div>
+<h2>By day</h2><table><tr><th>Day</th><th>People (devices)</th><th>Joins</th><th>Visits</th></tr>
+${days.map(([d, v]) => `<tr><td>${e(d)}</td><td>${v.devices.length}</td><td>${v.joins}</td><td>${v.visits}</td></tr>`).join('') || '<tr><td colspan=4>none yet</td></tr>'}</table>
+<h2>Who joined (newest first)</h2><table><tr><th>When</th><th>Name</th><th>Game</th><th>Device</th></tr>
+${stats.joined.slice(0, 100).map(j => `<tr><td>${e(when(j.t))}</td><td>${e(j.name)}</td><td>${e(j.game)}</td><td class="tag">${e(j.kind)}</td></tr>`).join('') || '<tr><td colspan=4>nobody yet</td></tr>'}</table>
+<h2>Recent visits</h2><table><tr><th>When</th><th>Page</th><th>Device</th></tr>
+${stats.recent.slice(0, 40).map(r => `<tr><td>${e(when(r.t))}</td><td>${e({ phone: '📱 phone page', tv: '📺 main screen', home: '🏠 home page' }[r.page] || r.page)}</td><td class="tag">${e(r.kind)} #${e(r.vid)}</td></tr>`).join('') || '<tr><td colspan=3>none yet</td></tr>'}</table>
+</body></html>`;
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+  res.end(html);
+}
+
 const routes = {
   'GET /api/info': (req, res) => json(res, 200, { port: PORT, addresses: lanAddresses() }),
   // the main screen calls this every few minutes so a free cloud host doesn't put the game to sleep mid-party
@@ -548,6 +651,7 @@ const routes = {
       code, name: String(name || `Game ${Object.keys(games).length + 1}`).slice(0, 40),
       createdAt: Date.now(), drawn: [], current: null, round: 1, players: {}, claims: [], reviewsLeft: 2,
     };
+    stats.gamesCreated++; saveStats();
     save();
     json(res, 200, { code });
   },
@@ -586,6 +690,7 @@ const routes = {
     g.players[pid] = { id: pid, name: clean, card: newCard(), marks: [FREE], gifts: 0, falseClaims: 0, usedLines: [], blackout: false, pendingClaim: false, joinedAt: Date.now() };
     const pic = cleanPhoto(photo);
     if (pic) Object.assign(g.players[pid], { photo: pic, photoV: Date.now() });
+    countJoin(g, clean, req);
     broadcast(g.code);
     json(res, 200, { playerId: pid });
   },
@@ -838,7 +943,7 @@ const server = http.createServer(async (req, res) => {
       const c = { res, code, role, playerId: url.searchParams.get('playerId') };
       clients.push(c);
       send(c);
-      if (role === 'player') broadcastHostsOnly(code);
+      if (role === 'player') { broadcastHostsOnly(code); countOnline(); }
       req.on('close', () => { clients = clients.filter(x => x !== c); if (role === 'player') broadcastHostsOnly(code); });
       return;
     }
@@ -861,10 +966,11 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'max-age=3600' });
       return fs.createReadStream(require.resolve('nosleep.js/dist/NoSleep.min.js')).pipe(res);
     }
-    if (p === '/' || p === '/index.html') return serveFile(res, 'index.html');
-    if (/^\/host\/[A-Z0-9]+$/i.test(p)) return serveFile(res, 'host.html');
-    if (/^\/play\/[A-Z0-9]+$/i.test(p)) return serveFile(res, 'play.html');
-    if (p === '/play') return serveFile(res, 'play.html');
+    if (p === '/stats') return statsPage(req, res, url);
+    if (p === '/' || p === '/index.html') { countVisit(req, res, 'home'); return serveFile(res, 'index.html'); }
+    if (/^\/host\/[A-Z0-9]+$/i.test(p)) { countVisit(req, res, 'tv'); return serveFile(res, 'host.html'); }
+    if (/^\/play\/[A-Z0-9]+$/i.test(p)) { countVisit(req, res, 'phone'); return serveFile(res, 'play.html'); }
+    if (p === '/play') { countVisit(req, res, 'phone'); return serveFile(res, 'play.html'); }
     return serveFile(res, p.slice(1));
   } catch (e) {
     console.error(e);
