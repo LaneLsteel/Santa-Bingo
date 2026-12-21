@@ -192,7 +192,8 @@
   #tunesBox.show { display: block; }
   #tunesBox .tlab { font-size: 12px; font-weight: 800; color: var(--gold); padding: 0 4px 3px; display: flex; justify-content: space-between; gap: 8px; }
   #tunesBox .tlab button { background: none; border: 0; color: #fff; cursor: pointer; font-size: 12px; padding: 0; }
-  #tunesBox.mini #tunesFrame { width: 200px !important; height: 113px !important; }
+  body.has-tunes .plist { padding-bottom: 236px; } /* names never hide behind the music player */
+  body.has-tunes .controls { padding-right: 0; }
   #tunesBox iframe { display: block; border: 0; border-radius: 8px; }
   .msrc { display: grid; gap: 6px; margin: 6px 0 10px; text-align: left; }
   .msrc label { display: flex; gap: 8px; align-items: flex-start; font-weight: 800; font-size: 2vh; cursor: pointer; }

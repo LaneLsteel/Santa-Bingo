@@ -51,10 +51,10 @@ const Tunes = {
     if (!want) {
       if (this.yt && this.ytReady) try { this.yt.pauseVideo(); } catch {}
       if (this.built.startsWith('{"kind":"spotify"')) { box.querySelector('#tunesHolder').innerHTML = ''; this.built = ''; }
-      box.classList.remove('show');
+      box.classList.remove('show'); document.body.classList.remove('has-tunes');
       return;
     }
-    box.classList.add('show');
+    box.classList.add('show'); document.body.classList.add('has-tunes');
     if (key === this.built) { if (want.kind === 'youtube' && this.yt && this.ytReady) try { if (this.yt.getPlayerState() !== 1) this.yt.playVideo(); } catch {} return; }
     this.built = key;
     const holder = box.querySelector('#tunesHolder');
@@ -70,7 +70,7 @@ const Tunes = {
       const vars = { autoplay: 1, controls: 1, playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin };
       if (want.list) Object.assign(vars, { listType: 'playlist', list: want.list });
       else Object.assign(vars, { loop: 1, playlist: want.v });
-      const opts = { width: 256, height: 144, playerVars: vars };
+      const opts = { width: 200, height: 200, playerVars: vars }; // YouTube asks for at least 200x200
       if (want.v) opts.videoId = want.v; // a playlist alone must not pass an empty video id
       this.yt = new YT.Player('tunesFrame', Object.assign(opts, {
         events: {
