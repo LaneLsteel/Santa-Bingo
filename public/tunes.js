@@ -70,8 +70,9 @@ const Tunes = {
       const vars = { autoplay: 1, controls: 1, playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin };
       if (want.list) Object.assign(vars, { listType: 'playlist', list: want.list });
       else Object.assign(vars, { loop: 1, playlist: want.v });
-      this.yt = new YT.Player('tunesFrame', {
-        width: 256, height: 144, videoId: want.v || undefined, playerVars: vars,
+      const opts = { width: 256, height: 144, playerVars: vars };
+      if (want.v) opts.videoId = want.v; // a playlist alone must not pass an empty video id
+      this.yt = new YT.Player('tunesFrame', Object.assign(opts, {
         events: {
           onReady: e => {
             this.ytReady = true;
@@ -82,7 +83,7 @@ const Tunes = {
             try { if (want.list) e.target.nextVideo(); else toast('🎵 That YouTube video can’t play here. Try a different link in 🔊 Voice & music.'); } catch {}
           },
         },
-      });
+      }));
     });
   },
   loadYT(cb) {
