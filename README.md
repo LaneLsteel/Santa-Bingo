@@ -65,6 +65,17 @@ guests join by scanning a QR code with their phones.
   really has it, each ball is said twice, there are no roasts or 🤡 (just "Not yet! Good try!"), the elf only
   draws friendly doodles and never touches a board, and putting the elf on the shelf is always a silly dare.
   Each phone also has its own **Kid helper** switch for when Kids mode is off.
+- **Only the winning line gets checked.** When someone hits SANTA BINGO, the main screen only checks the line they
+  completed (or, if it's not a bingo, the full line they were going for). Tapping every space and waiting for the
+  check doesn't reveal which numbers weren't called anymore. A 🕵️ next to someone's name on the Gift Board means
+  4+ of their marks were never called.
+- **🍭 Sugar-rush elf:** click a name on the Gift Board, then **Unleash the sugar-rush elf**. The TV announces that the
+  elf ate a mountain of candy canes and syrup, then for a whole minute he marks and un-marks spaces on that board at
+  random speeds (they can't tap or claim until he crashes). The TV shows their board live.
+- **📄 Paper boards** for kids without a phone: click **📄 Paper**, type how many (or their names), and a print page opens
+  with 2 big boards per sheet, each with a board number. When a paper player yells SANTA BINGO, type their board number
+  in the 📄 box under the buttons: the TV checks it against the called numbers. Paper boards keep the same card every
+  round, so you only print once.
 - **🎁 One gift each**: someone who already won waits (their button says so) until everyone has a gift; the Gift
   Board shows who is still waiting.
 - **🎵 Music** (in **🔊 Voice**): real classic Christmas songs from YouTube by default (or paste your own YouTube or

@@ -192,6 +192,32 @@
   #tunesBox.show { display: block; }
   #tunesBox .tlab { font-size: 12px; font-weight: 800; color: var(--gold); padding: 0 4px 3px; display: flex; justify-content: space-between; gap: 8px; }
   #tunesBox .tlab button { background: none; border: 0; color: #fff; cursor: pointer; font-size: 12px; padding: 0; }
+  .paperchk { display: none; align-items: center; gap: 6px; margin-top: 6px; background: rgba(0,0,0,.25); border-radius: 12px; padding: 6px 10px; font-weight: 900; font-size: 1.9vh; }
+  .paperchk.show { display: flex; }
+  .paperchk input { width: 5.5em; font: inherit; font-size: 2vh; padding: 4px 8px; border-radius: 8px; border: 2px solid var(--gold); text-align: center; }
+  .p .paper { font-size: 1.6vh; font-weight: 900; background: #fff; color: #0b3d2e; border-radius: 6px; padding: 0 5px; }
+  .p .sus { cursor: help; }
+  .peekbox .peekinfo { text-align: center; font-weight: 800; margin: 6px 0 0; color: var(--gold); min-height: 1.4em; }
+  .btn.sugar { background: linear-gradient(90deg, #ff4fa3, #ffb347, #4fd1ff); color: #3a0030; font-weight: 900; }
+  .paperbox { max-width: 620px; text-align: center; }
+  .paperbox textarea, .paperbox input { font: inherit; font-size: 2vh; border-radius: 10px; border: 2px solid var(--gold); padding: 8px 10px; }
+  .paperbox textarea { width: 100%; height: 22vh; margin: 8px 0; }
+  .paperbox .row { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  .paperbox .have { opacity: .85; font-size: 1.8vh; margin-top: 8px; }
+  /* sugar-rush elf */
+  #sugar { position: fixed; inset: 0; z-index: 95; display: none; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(255,79,163,.55), rgba(20,0,30,.85)); }
+  #sugar.show { display: flex; }
+  #sugar .box { text-align: center; color: white; max-width: 80vw; animation: sugarShake .12s linear infinite; }
+  #sugar .big { font-size: 13vh; line-height: 1; }
+  #sugar h2 { font-family: var(--title); font-size: 9vh; margin: 1vh 0; color: #ffe27a; text-shadow: 0 0 20px #ff4fa3, 0 6px 0 rgba(0,0,0,.4); }
+  #sugar p { font-size: 3.6vh; font-weight: 900; margin: 0 auto; max-width: 70vw; }
+  #sugar .tgt { margin-top: 2vh; font-size: 4.4vh; font-weight: 900; color: #ffe27a; }
+  @keyframes sugarShake { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-4px, 3px) rotate(-1deg); } 50% { transform: translate(4px, -2px) rotate(1deg); } 75% { transform: translate(-3px, -3px) rotate(0); } }
+  #sugarLive { position: fixed; left: 1.2vw; bottom: 1.5vh; z-index: 45; width: 32vh; background: #2a0a2e; border: 4px solid #ff4fa3; border-radius: 16px; padding: 1vh; display: none; box-shadow: 0 0 30px rgba(255,79,163,.7); }
+  #sugarLive.show { display: block; animation: sugarShake .2s linear infinite; }
+  #sugarLive .t { font-weight: 900; color: #ffe27a; text-align: center; font-size: 2vh; margin-bottom: .6vh; }
+  #sugarLive .card { font-size: 1.6vh; }
+  #sugarLive .cell.on { background: #ff4fa3; color: white; }
   body.has-tunes .plist { padding-bottom: 236px; } /* names never hide behind the music player */
   body.has-tunes .controls { padding-right: 0; }
   #tunesBox iframe { display: block; border: 0; border-radius: 8px; }
@@ -289,8 +315,10 @@
           <button class="btn ghost small" id="musicBtn" title="Christmas music on/off">🎵 Music</button>
           <button class="btn ghost small" id="roundBtn">New round</button>
           <button class="btn ghost small" id="awardsBtn">🏆 Awards</button>
+          <button class="btn ghost small" id="paperBtn" title="Print bingo boards for people without a phone">📄 Paper</button>
         </div>
       </div>
+      <form class="paperchk" id="paperChk" autocomplete="off">📄 Paper board yelled SANTA BINGO? Board # <input id="paperNum" inputmode="numeric" placeholder="7"><button class="btn green small" type="submit">Check it ▶</button></form>
     </div>
     <div class="right">
       <div class="panel scores">
@@ -333,7 +361,8 @@
   <div class="panel peekbox">
     <h2 id="peekTitle"></h2>
     <div class="card" id="peekCard"></div>
-    <div class="btns"><button class="btn gold" id="closePeek">Close (act natural)</button></div>
+    <div class="peekinfo" id="peekInfo"></div>
+    <div class="btns"><button class="btn sugar" id="sugarBtn" title="For someone who taps everything and waits for the check">🍭 Unleash the sugar-rush elf</button> <button class="btn gold" id="closePeek">Close (act natural)</button></div>
   </div>
 </div>
 
@@ -385,6 +414,23 @@
     <button class="btn gold" id="voiceClose">Done</button>
   </div>
 </div>
+
+<!-- paper boards -->
+<div class="overlay" id="paperOverlay">
+  <div class="panel paperbox">
+    <h2>📄 Paper boards</h2>
+    <div>For kids (or anyone) without a phone. Each board gets a number. When they yell SANTA BINGO, type their board number into the 📄 box under the buttons and the TV checks it against the called numbers.</div>
+    <div class="row">How many? <input id="paperCount" type="number" min="1" max="60" value="10" style="width:5em"></div>
+    <div>…or type names (one per line, optional; the name is printed on the board):</div>
+    <textarea id="paperNames" placeholder="Emma&#10;Liam&#10;Ava"></textarea>
+    <div class="row"><button class="btn green" id="paperMake">Make boards &amp; print 🖨️</button> <button class="btn ghost" id="paperPrintAll">Print all again</button> <button class="btn gold" id="paperClose">Done</button></div>
+    <div class="have" id="paperHave"></div>
+  </div>
+</div>
+
+<!-- the sugar-rush elf -->
+<div id="sugar"><div class="box"><div class="big">🍭🧝🍬</div><h2>SUGAR RUSH!</h2><p id="sugarText"></p><div class="tgt" id="sugarTgt"></div></div></div>
+<div id="sugarLive"><div class="t" id="sugarLiveT"></div><div class="card" id="sugarCard"></div></div>
 
 <!-- the little music player in the corner -->
 <div id="tunesBox"><div class="tlab"><span class="tname">🎵 Christmas music</span><button id="tunesHide" type="button" title="Turn the music off">✕</button></div><div id="tunesHolder"></div></div>
@@ -508,15 +554,19 @@ function render(s) {
   wt.classList.toggle('show', !!s.oneGift && s.players.length > 0);
   wt.innerHTML = !s.waiting.length ? '🎉 Everyone has a gift! Anyone can win again.' : `⏳ Still waiting for a gift (${s.waiting.length}): <span>${s.waiting.map(esc).join(', ')}</span>`;
   $('kidsChk').checked = !!s.kids; $('oneGiftChk').checked = !!s.oneGift;
+  $('paperChk').classList.toggle('show', s.players.some(p => p.paper));
+  if ($('paperOverlay').classList.contains('show')) showPaperHave();
+  renderSugar(s);
   document.body.classList.toggle('kids', !!s.kids);
   $('plist').innerHTML = s.players.length ? s.players.map(p => `
     <div class="p ${p.blackout ? 'out' : ''}" onclick="peek('${p.id}')">
-      <span class="dot ${p.online ? 'on' : ''}" title="${p.online ? 'connected' : 'not connected'}"></span>
+      ${p.paper ? `<span class="paper" title="paper board">📄#${p.paper}</span>` : `<span class="dot ${p.online ? 'on' : ''}" title="${p.online ? 'connected' : 'not connected'}"></span>`}
       ${faceHTML(p, { size: s.players.length > 60 ? '2.4vh' : s.players.length > 24 ? '3.2vh' : '4.6vh' })}
       <span class="nm">${esc(p.name)}</span>
       ${p.forfeits ? `<span title="didn't yell it">🤐${p.forfeits > 1 ? '×' + p.forfeits : ''}</span>` : ''}
       ${p.falseClaims ? `<span title="false bingos">🤡${p.falseClaims > 1 ? '×' + p.falseClaims : ''}</span>` : ''}
       ${p.blackout ? '<span title="blacked out — no more gifts">⭐ OUT</span>' : ''}
+      ${p.notCalled >= 4 ? `<span class="sus" title="${p.notCalled} marked spaces were never called. Tapping everything? Click to peek (and maybe unleash the sugar-rush elf 🍭)">🕵️</span>` : ''}
       <span class="gifts">🎁 ${p.gifts}</span>
       <button class="kick" title="Remove player" onclick="event.stopPropagation(); kick('${p.id}')">×</button>
     </div>`).join('') : '<div class="noone">Nobody yet — show the QR code! 📱</div>';
@@ -609,7 +659,7 @@ async function runVerify(c, queued) {
   $('joinOverlay').classList.remove('show');
   closePeek(); $('reviewOverlay').classList.remove('show');
   $('verify').classList.add('show');
-  $('vtitle').innerHTML = faceOf(c.playerId, '1.3em') + (stage === 'ask' ? `⏸ ${esc(c.name)} hit ${santaLettersHTML()} Bingo!` : `🎅 ${esc(c.name)} yelled ${santaLettersHTML()} Bingo!`);
+  $('vtitle').innerHTML = faceOf(c.playerId, '1.3em') + (c.paper ? `📄 Board #${c.paper}: ` : '') + (stage === 'ask' ? `⏸ ${esc(c.name)} hit ${santaLettersHTML()} Bingo!` : `🎅 ${esc(c.name)} yelled ${santaLettersHTML()} Bingo!`);
   $('vcard').innerHTML = [...LETTERS].map((l, i) => `<div class="head c${i}">${l}</div>`).join('') +
     c.card.map((n, i) => n === 0 ? `<div class="cell free">⭐<br>FREE</div>` : `<div class="cell ${c.marks.includes(i) ? 'marked' : ''}">${n}</div>`).join('');
   $('roast').style.display = 'none'; $('verdict').style.display = 'none';
@@ -641,7 +691,7 @@ async function runVerify(c, queued) {
 
   if (!c.revealed) {
     Sound.unlock();
-    $('vstatus').textContent = c.sequence.length ? 'Let’s check every space they marked…' : 'They didn’t mark a single space?!';
+    $('vstatus').textContent = c.sequence.length ? `Let’s check their ${state.pattern.name}…` : `They don’t have a full ${state.pattern.name} marked yet!`;
     await wait(700);
     let wrongs = 0;
     for (const st of c.sequence) {
@@ -690,7 +740,7 @@ async function runVerify(c, queued) {
       ? `⭐ NOT YET!<br>Good try, ${esc(c.name)}!<small>Keep listening for your numbers — you’re getting close!</small>`
       : c.wrong
       ? `🚫 FALSE SANTA BINGO!<br>No gift for you, ${esc(c.name)}!<small>${c.wrong} space${c.wrong > 1 ? 's were' : ' was'} never called.</small>`
-      : `🚫 NOT A BINGO YET!<br>Nice try, ${esc(c.name)}!<small>Everything you marked was called — you just don’t have the winning pattern (${esc(state.pattern.name)}) yet.</small>`;
+      : `🚫 NOT A BINGO YET!<br>Nice try, ${esc(c.name)}!<small>You don’t have a full ${esc(state.pattern.name)} yet.</small>`;
   }
   v.style.display = 'block';
   $('vstatus').textContent = '';
@@ -995,7 +1045,9 @@ function peek(pid) { peekId = pid; renderPeek(true); $('peekOverlay').classList.
 function renderPeek(rebuild) {
   const p = state && state.players.find(x => x.id === peekId);
   if (!p) { closePeek(); return; }
-  $('peekTitle').innerHTML = `${faceHTML(p, { size: '1.4em' })} ${esc(p.name)}'s board`;
+  $('peekTitle').innerHTML = `${faceHTML(p, { size: '1.4em' })} ${esc(p.name)}'s board${p.paper ? ` (📄 #${p.paper})` : ''}`;
+  $('peekInfo').textContent = p.paper ? 'Paper board: they color it in on paper. Check it with the 📄 box when they yell.' : p.notCalled ? `🕵️ ${p.notCalled} marked space${p.notCalled > 1 ? 's were' : ' was'} never called.` : '';
+  $('sugarBtn').style.display = p.paper ? 'none' : '';
   const box = $('peekCard');
   if (rebuild || box.dataset.pid !== p.id || box.dataset.card !== p.card.join()) {
     box.dataset.pid = p.id; box.dataset.card = p.card.join();
@@ -1020,6 +1072,94 @@ $('peekCard').addEventListener('click', async e => {
   try { await api('/api/host/mark', { code: CODE, playerId: peekId, idx: +el.dataset.i }); }
   catch (err) { toast(err.message); renderPeek(); }
 });
+
+// ---------- paper boards ----------
+function paperList() { return state ? state.players.filter(p => p.paper).sort((a, b) => a.paper - b.paper) : []; }
+function showPaperHave() {
+  const l = paperList();
+  $('paperHave').textContent = l.length ? `${l.length} paper board${l.length > 1 ? 's' : ''} so far: ` + l.map(p => `#${p.paper} ${p.name}`).join(', ') : 'No paper boards yet.';
+  $('paperPrintAll').style.display = l.length ? '' : 'none';
+}
+$('paperBtn').onclick = () => { showPaperHave(); $('paperOverlay').classList.add('show'); };
+$('paperClose').onclick = () => $('paperOverlay').classList.remove('show');
+$('paperPrintAll').onclick = () => window.open(`/print/${CODE}`, '_blank');
+$('paperMake').onclick = async () => {
+  const names = $('paperNames').value.split('\n').map(x => x.trim()).filter(Boolean);
+  const count = names.length || +$('paperCount').value;
+  // open the print tab right away (browsers block pop-ups that open later)
+  const win = window.open('about:blank', '_blank');
+  try {
+    const r = await api('/api/host/paper', { code: CODE, count, names });
+    const nums = r.made;
+    $('paperNames').value = '';
+    toast(`📄 Made ${nums.length} paper board${nums.length > 1 ? 's' : ''} (#${nums[0]}${nums.length > 1 ? '–' + nums[nums.length - 1] : ''})`);
+    const url = `/print/${CODE}?auto=1`;
+    if (win) win.location = url; else window.open(url, '_blank');
+  } catch (e) { if (win) win.close(); toast(e.message); }
+};
+$('paperChk').onsubmit = async e => {
+  e.preventDefault();
+  const num = $('paperNum').value.trim();
+  if (!num) return $('paperNum').focus();
+  try { const r = await api('/api/host/paperclaim', { code: CODE, number: num }); $('paperNum').value = ''; toast(`📄 Checking board #${num.replace(/\D/g, '')} (${r.name})…`); }
+  catch (err) { toast(err.message); }
+};
+
+// ---------- the sugar-rush elf ----------
+$('sugarBtn').onclick = async () => {
+  const p = state && state.players.find(x => x.id === peekId);
+  if (!p || !confirm(`Send the sugar-rush elf onto ${p.name}'s board for a whole minute? He'll mark and un-mark spaces like crazy.`)) return;
+  try { await api('/api/host/berserk', { code: CODE, playerId: p.id }); closePeek(); }
+  catch (err) { toast(err.message); }
+};
+let lastSugar, sugarEndTimer = null;
+const SUGAR_LINES = [
+  n => `Uh oh. The naughty elf just ate twelve candy canes, a whole bag of gumdrops, and drank an entire bottle of maple syrup. He is now on a sugar high like you have NEVER seen before... and he's heading straight for ${n}'s board!`,
+  n => `Breaking news! The naughty elf broke into the candy jar, ate forty-seven candy canes, and washed it down with a bottle of syrup! He's on a sugar rush like you have never seen... and he just jumped onto ${n}'s board!`,
+  n => `Oh no! Somebody let the elf have candy canes, cookies, AND pancake syrup! He's bouncing off the walls on a sugar high like you have never seen before... and he's landing on ${n}'s board!`,
+];
+function renderSugar(s) {
+  const b = s.berserk;
+  const id = b ? b.id : null;
+  if (lastSugar !== undefined && id && id !== lastSugar) {
+    // the big announcement
+    const line = SUGAR_LINES[Math.floor(Math.random() * SUGAR_LINES.length)](b.name);
+    $('sugarText').textContent = '🍬 ' + line.replace(/\.\.\. and .*$/, '!').replace(/^Uh oh\. |^Breaking news! |^Oh no! /, '') + ' 🥞';
+    $('sugarTgt').textContent = `➡️ ${b.name}'s board — for a whole minute!`;
+    $('sugar').classList.add('show');
+    Sound.unlock(); Sound.elfLaugh(0.6, 1.45);
+    const shownAt = Date.now();
+    Voice.say(line, 1.05).then(async () => {
+      await sleep(Math.max(0, 8000 - (Date.now() - shownAt))); // keep it up long enough to read, even with no voice
+      $('sugar').classList.remove('show'); Sound.elfLaugh(0.55, 1.7);
+    });
+    setTimeout(() => $('sugar').classList.remove('show'), 20000);
+  }
+  if (lastSugar && !id) {
+    // he crashed
+    $('sugar').classList.remove('show');
+    const p = state.players.find(x => x.name === lastSugarName);
+    toast(`💥 The sugar-rush elf crashed! ${lastSugarName}, better fix your board…`);
+    Voice.say(`The elf finally crashed and fell asleep. ${lastSugarName}... good luck fixing your board!`);
+  }
+  lastSugar = id;
+  if (b) lastSugarName = b.name;
+  // live view of the victim's board on the TV while he goes wild
+  const live = $('sugarLive');
+  const p = b && state.players.find(x => x.id === b.pid);
+  live.classList.toggle('show', !!p);
+  if (p) {
+    $('sugarLiveT').textContent = `🍭 Sugar-rush elf on ${p.name}'s board · ${Math.max(0, Math.ceil(b.left / 1000))}s`;
+    const card = $('sugarCard');
+    if (card.dataset.pid !== p.id) {
+      card.dataset.pid = p.id;
+      card.innerHTML = [...LETTERS].map((l, i) => `<div class="head c${i}">${l}</div>`).join('') + p.card.map((n, i) => n === 0 ? `<div class="cell free">⭐</div>` : `<div class="cell" data-i="${i}">${n}</div>`).join('');
+    }
+    const m = new Set(p.marks);
+    card.querySelectorAll('.cell[data-i]').forEach(el => el.classList.toggle('on', m.has(+el.dataset.i)));
+  } else $('sugarCard').dataset.pid = '';
+}
+let lastSugarName = '';
 
 async function kick(pid) {
   const p = state && state.players.find(x => x.id === pid);

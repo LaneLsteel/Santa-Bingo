@@ -184,7 +184,7 @@ Sound.sneak = function () {
 
 // creepy little-elf giggle ("hee-hee-hee-hee... heh-heh... heeeee") made live in the browser, with an echo.
 // Returns how long it lasts in seconds. Sound.laughing stays true while it plays (the music ducks under it).
-Sound.elfLaugh = function (vol = 0.55) {
+Sound.elfLaugh = function (vol = 0.55, pitch = 1) { // pitch > 1: faster and higher (the sugar-rush elf)
   this.unlock();
   const ctx = this.ctx, t0 = ctx.currentTime + 0.05;
   // the giggle: [start (s), length (s), pitch (Hz)]
@@ -195,7 +195,8 @@ Sound.elfLaugh = function (vol = 0.55) {
   [560, 540, 525].forEach(f => { syl.push([t, 0.11, f]); t += 0.19; });
   t += 0.12;
   syl.push([t, 0.95, 640]); // the long, sinister "heeeeee"
-  const total = t + 0.95;
+  if (pitch !== 1) syl.forEach(x => { x[0] /= pitch; x[1] /= pitch; x[2] *= pitch; });
+  const total = syl[syl.length - 1][0] + syl[syl.length - 1][1];
 
   const out = ctx.createGain(); out.gain.value = vol * 0.55; out.connect(ctx.destination);
   // echo, so it sounds like it's coming from somewhere in the room

@@ -71,6 +71,14 @@
   .helper .sw.on { background: #2a9d4a; } .helper .sw.on::after { left: 25px; }
   .helper .locked { opacity: .85; font-size: 14px; }
   body.kids #card { font-size: clamp(22px, 8vw, 36px); }
+  /* the sugar-rush elf */
+  .sugarbar { display: none; text-align: center; font-weight: 900; border-radius: 14px; padding: 10px 12px; margin: 0 0 10px; background: linear-gradient(90deg, #ff4fa3, #ffb347, #4fd1ff); color: #3a0030; font-size: 17px; }
+  .sugarbar.show { display: block; }
+  .sugarbar.me { font-size: 20px; animation: sugarShake .15s linear infinite; }
+  .sugarbar b { font-size: 26px; display: block; font-family: var(--title); }
+  #card.sugar { pointer-events: none; animation: sugarShake .18s linear infinite; }
+  #card.sugar .cell.on { background: #ff4fa3; border-color: #b0236b; }
+  @keyframes sugarShake { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-3px, 2px) rotate(-.6deg); } 50% { transform: translate(3px, -2px) rotate(.6deg); } 75% { transform: translate(-2px, -2px); } }
 
   #bingoBtn { width: 100%; margin-top: 14px; font-size: 34px; padding: 16px; border-radius: 22px; font-family: var(--title); letter-spacing: 1px;
     background: linear-gradient(180deg, #ff3b4f, var(--red)); box-shadow: 0 7px 0 var(--red-dark), 0 0 30px rgba(255,59,79,.45); }
@@ -180,6 +188,7 @@
   </div>
   <div class="patline" id="patLine"></div>
   <div class="banner pause" id="pauseBanner"></div>
+  <div class="sugarbar" id="sugarBar"></div>
   <div class="banner out" id="outBanner">⭐ BLACKED OUT! ⭐<br>No more gift exchanges for you.</div>
   <div style="position:relative"><div class="card" id="card"></div><div id="freeze"></div></div>
   <button class="btn" id="bingoBtn">🎅 SANTA BINGO!</button>
@@ -414,6 +423,7 @@ function render(s) {
   $('helperLocked').textContent = s.kids ? 'ON for everyone ✨' : '';
   $('tipLine').textContent = help ? 'Glowing numbers were called! Tap them to mark them. ✨' : 'Tap a space when its number is called. Tap again to un-mark it.';
   card.classList.toggle('locked', me.pendingClaim || me.blackout);
+  handleSugar(s);
 
   // banners
   const c = s.claim;
@@ -437,7 +447,7 @@ function render(s) {
   $('outBanner').classList.toggle('show', me.blackout);
 
   const btn = $('bingoBtn');
-  btn.disabled = me.blackout || me.pendingClaim || !s.drawnCount || s.giftWait;
+  btn.disabled = me.blackout || me.pendingClaim || !s.drawnCount || s.giftWait || !!(s.berserk && s.berserk.isMe);
   // kid helper: the button lights up when they really have it
   const ready = help && s.readyToWin && !btn.disabled;
   btn.classList.toggle('ready', ready);
@@ -471,6 +481,38 @@ function render(s) {
   }
 }
 
+// ---------- the sugar-rush elf ----------
+let sugarSeen = undefined, sugarEnd = 0, sugarMine = false;
+function handleSugar(s) {
+  const b = s.berserk, bar = $('sugarBar');
+  if (b) sugarEnd = Date.now() + b.left;
+  if (b && b.id !== sugarSeen) {
+    if (b.isMe && sugarSeen !== undefined) { Sound.elfLaugh(0.5, 1.5); if (navigator.vibrate) navigator.vibrate([200, 80, 200, 80, 200, 80, 600]); }
+    sugarMine = b.isMe;
+  }
+  if (!b && sugarSeen && sugarMine) {
+    $('resEmoji').textContent = '💥🧝💤';
+    $('resTitle').textContent = 'The elf crashed!';
+    $('resText').textContent = 'He finally fell asleep… but look at your board! 😱 Better fix it. (Psst: listen to the caller next time 😉)';
+    $('resultModal').classList.add('show');
+    sugarMine = false;
+  }
+  sugarSeen = b ? b.id : null;
+  $('card').classList.toggle('sugar', !!(b && b.isMe));
+  bar.classList.toggle('show', !!b);
+  bar.classList.toggle('me', !!(b && b.isMe));
+  showSugarBar();
+}
+function showSugarBar() {
+  const b = state && state.berserk, bar = $('sugarBar');
+  if (!b) return;
+  const left = Math.max(0, Math.ceil((sugarEnd - Date.now()) / 1000));
+  bar.innerHTML = b.isMe
+    ? `<b>🍭 SUGAR RUSH! 🍬</b>The elf ate a mountain of candy canes and syrup and he's ON YOUR BOARD! Hands off… ${left}s`
+    : `🍭 The sugar-rush elf is going wild on ${esc(b.name)}'s board! (${left}s)`;
+}
+setInterval(showSugarBar, 500);
+
 function showResult(c) {
   const kids = state && state.kids;
   if (c.verdict === 'forfeit' && kids) {
@@ -498,7 +540,7 @@ function showResult(c) {
   } else {
     $('resEmoji').textContent = c.wrong ? '🤡' : '🙈';
     $('resTitle').textContent = c.wrong ? 'FALSE BINGO!' : 'Not a bingo yet!';
-    $('resText').textContent = c.wrong ? (c.roast || "How embarrassing, you don't know how to read!") : `Everything you marked was called, but you don’t have the ${state.pattern.name} yet.`;
+    $('resText').textContent = c.wrong ? (c.roast || "How embarrassing, you don't know how to read!") : `You don’t have a full ${state.pattern.name} yet. Keep going!`;
   }
   if (navigator.vibrate) navigator.vibrate(c.verdict === 'false' ? [300, 100, 300] : [100, 60, 100, 60, 300]);
   $('resultModal').classList.add('show');
@@ -586,6 +628,7 @@ $('card').addEventListener('click', e => {
   const el = e.target.closest('.cell[data-i]');
   if (!el || !state || state.me.pendingClaim || state.me.blackout) return;
   if (frozenUntil > Date.now()) { toast('🧊 Your board is frozen!'); return; }
+  if (state.berserk && state.berserk.isMe) { toast('🍭 Hands off! The sugar-rush elf has your board!'); return; }
   // kid helper: a number that hasn't been called can't be marked
   const i = +el.dataset.i;
   if (helperOn() && !el.classList.contains('on') && !(state.drawn || []).includes(state.me.card[i])) {

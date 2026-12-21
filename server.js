@@ -198,6 +198,7 @@ function loadGames(file) {
   for (const g of Object.values(parsed)) {
     // a review timer doesn't survive a restart, so don't leave the game stuck paused
     if (g.review && !(g.review.until > Date.now())) g.review = null;
+    g.berserk = null; // the sugar-rush timer doesn't survive a restart
   }
   return parsed;
 }
@@ -261,20 +262,30 @@ function readyToWin(game, player) {
 function waitingForGift(game) { return Object.values(game.players).filter(p => !(p.gifts > 0)); }
 function checkClaim(game, player) {
   const drawn = new Set(game.drawn);
-  const marks = player.marks.filter(i => i !== FREE);
-  // walk the card column by column (S1, S2, ... like reading down the board)
-  const order = [...marks].sort((a, b) => (a % 5) - (b % 5) || a - b);
-  const sequence = order.map(idx => ({ idx, num: player.card[idx], label: label(player.card[idx]), ok: drawn.has(player.card[idx]) }));
   const isGood = idx => idx === FREE || (player.marks.includes(idx) && drawn.has(player.card[idx]));
+  const isMarked = idx => idx === FREE || player.marks.includes(idx);
   const SHAPES = patternOf(game).shapes;
   const validLines = SHAPES.map((l, i) => (l.cells.every(isGood) ? i : -1)).filter(i => i >= 0);
   const newLines = validLines.filter(i => !player.usedLines.includes(i));
-  const wrong = sequence.filter(s => !s.ok).length;
   const blackout = player.card.every((_, i) => isGood(i));
-  let verdict;
-  if (blackout && !player.blackout) verdict = 'blackout'; // a full board always counts, even after winning the pattern
-  else if (newLines.length) verdict = 'bingo';
-  else verdict = 'false';
+  // Only the spaces of the pattern they're claiming get checked -- never the whole board --
+  // so tapping everything and yelling bingo doesn't tell anyone which numbers weren't called.
+  let verdict, check = [];
+  if (blackout && !player.blackout) { verdict = 'blackout'; check = player.card.map((_, i) => i); } // a full board always counts
+  else if (newLines.length) { verdict = 'bingo'; check = newLines.flatMap(i => SHAPES[i].cells); }
+  else {
+    verdict = 'false';
+    // the fully-marked pattern they were probably going for: the one with the fewest uncalled spaces
+    const tried = SHAPES.map((l, i) => ({ i, cells: l.cells, bad: l.cells.filter(c => !isGood(c)).length }))
+      .filter(t => !player.usedLines.includes(t.i) && t.cells.every(isMarked))
+      .sort((a, b) => a.bad - b.bad);
+    if (tried.length) check = tried[0].cells;
+  }
+  const cells = [...new Set(check)].filter(i => i !== FREE);
+  // walk the cells column by column (S1, S2, ... like reading down the board)
+  const order = cells.sort((a, b) => (a % 5) - (b % 5) || a - b);
+  const sequence = order.map(idx => ({ idx, num: player.card[idx], label: label(player.card[idx]), ok: drawn.has(player.card[idx]) }));
+  const wrong = sequence.filter(s => !s.ok).length;
   return {
     claimId: id(10),
     playerId: player.id,
@@ -321,7 +332,7 @@ function pickRoasts(game, player, count) {
 
 // ---------- the Naughty Elf ----------
 function elfTargets(g, exceptId) {
-  return Object.values(g.players).filter(p => p.id !== exceptId && !p.pendingClaim && !p.blackout);
+  return Object.values(g.players).filter(p => p.id !== exceptId && !p.pendingClaim && !p.blackout && !p.paper && !(g.berserk && g.berserk.pid === p.id));
 }
 // the elf either steals a mark off the board or marks a space for them (usually a wrong one)
 function elfSend(g, from, target) {
@@ -371,6 +382,7 @@ const KID_DARES = [
   'Give the person next to you a high five! ✋',
 ];
 const FREEZE_MS = 12000;
+const BERSERK_MS = Number(process.env.BERSERK_MS) || 60000, BERSERK_INTRO_MS = Number(process.env.BERSERK_INTRO_MS) || 9000; // one wild minute, after the announcement
 function elfNap(g, p) {
   const drawn = new Set(g.drawn);
   const kinds = g.kids ? ['dare'] : ['freeze', 'extra', 'erase', 'dare']; // kids mode: only silly dares, no penalties on the board
@@ -456,7 +468,8 @@ function hostView(g) {
       id: p.id, name: p.name, gifts: p.gifts || 0, falseClaims: p.falseClaims || 0,
       forfeits: p.forfeits || 0, blackout: !!p.blackout, online: onlineCount(g.code, p.id) > 0, marked: p.marks.length - 1,
       card: p.card, marks: p.marks, pendingClaim: !!p.pendingClaim, pranked: p.pranked || 0, elfHits: p.elfHits || 0, joinedAt: p.joinedAt || 0,
-      photoV: p.photoV || 0, doodles: p.doodles || [],
+      photoV: p.photoV || 0, doodles: p.doodles || [], paper: p.paper || 0,
+      notCalled: p.paper ? 0 : p.marks.filter(i => i !== FREE && !g.drawn.includes(p.card[i])).length, // 🕵️ hint for the game master
     })).sort((a, b) => b.gifts - a.gifts || a.name.localeCompare(b.name)),
     claim: g.claims[0] || null,
     review: g.review || null,
@@ -465,6 +478,7 @@ function hostView(g) {
     lines: patternOf(g).shapes.map(l => l.cells),
     pattern: patternInfo(g),
     kids: !!g.kids, oneGift: !!g.oneGift,
+    berserk: g.berserk && g.berserk.until > Date.now() ? { id: g.berserk.id, pid: g.berserk.pid, name: g.berserk.name, left: g.berserk.until - Date.now() } : null,
     waiting: waitingForGift(g).map(p => p.name).sort((a, b) => a.localeCompare(b)),
     elf: g.elf ? { on: true, holderName: g.elf.holder && P(g, g.elf.holder) ? P(g, g.elf.holder).name : null, event: g.elf.event || null, sleeping: !!g.elf.sleeping, nap: g.elf.nap || null } : null,
     patterns: Object.entries(PATTERNS).map(([key, pt]) => ({ key, name: pt.name, emoji: pt.emoji, cells: pt.show || pt.shapes[0].cells })),
@@ -480,6 +494,7 @@ function playerView(g, pid) {
     current: g.current, drawnCount: g.drawn.length, drawn: g.drawn,
     kids: !!g.kids, oneGift: !!g.oneGift, readyToWin: readyToWin(g, p),
     giftWait: !!(g.oneGift && p.gifts > 0 && waitingForGift(g).length),
+    berserk: g.berserk && g.berserk.until > Date.now() ? { id: g.berserk.id, isMe: g.berserk.pid === pid, name: g.berserk.name, left: g.berserk.until - Date.now() } : null,
     me: { id: p.id, name: p.name, card: p.card, marks: p.marks, gifts: p.gifts || 0, blackout: !!p.blackout, pendingClaim: !!p.pendingClaim, falseClaims: p.falseClaims || 0, reviewsLeft: p.reviewsLeft ?? 1, notice: p.notice || null, frozenLeft: Math.max(0, (p.frozenUntil || 0) - Date.now()), photoV: p.photoV || 0, doodles: p.doodles || [] },
     claim: c ? {
       claimId: c.claimId, name: c.name, isMe: c.playerId === pid, revealed: c.revealed, yelled: c.yelled,
@@ -755,6 +770,7 @@ const routes = {
     if (!(i >= 0 && i < 25) || i === FREE) return json(res, 400, { error: 'Bad cell' });
     if (p.pendingClaim) return json(res, 409, { error: 'Your board is being checked!' });
     if (p.frozenUntil > Date.now()) return json(res, 409, { error: '🧊 Your board is frozen!' });
+    if (g.berserk && g.berserk.pid === p.id && g.berserk.until > Date.now()) return json(res, 409, { error: '🍭 The sugar-rush elf has your board! Hands off until he crashes!' });
     if (g.kids && !p.marks.includes(i) && !g.drawn.includes(p.card[i])) return json(res, 409, { error: 'Not called yet! 👀 Listen for it!', notCalled: true });
     p.marks = p.marks.includes(i) ? p.marks.filter(x => x !== i) : [...p.marks, i];
     notifyPlayers(code, [p.id]);
@@ -794,6 +810,7 @@ const routes = {
     if (p.pendingClaim) return json(res, 409, { error: 'Already being checked!' });
     if (!g.drawn.length) return json(res, 409, { error: 'No numbers have been drawn yet!' });
     if (g.oneGift && p.gifts > 0 && waitingForGift(g).length) return json(res, 409, { error: 'You already got a gift! 🎁 Help a friend find their numbers!', oneGift: true });
+    if (g.berserk && g.berserk.pid === p.id && g.berserk.until > Date.now()) return json(res, 409, { error: '🍭 Not while the sugar-rush elf is on your board!' });
     p.pendingClaim = true;
     g.review = null;
     g.claims.push(checkClaim(g, p));
@@ -856,6 +873,97 @@ const routes = {
     json(res, 200, { ok: true });
   },
 
+  // print paper boards for people without a phone: each one becomes a (phone-less) player with a board number
+  'POST /api/host/paper': async (req, res) => {
+    const { code, count, names } = await readBody(req);
+    const g = G(code);
+    if (!g) return json(res, 404, {});
+    const list = (Array.isArray(names) ? names : []).map(n => String(n).trim().replace(/\s+/g, ' ').slice(0, 20)).filter(Boolean);
+    const n = Math.max(list.length, Math.min(60, Math.max(0, Number(count) || 0)));
+    if (!n) return json(res, 400, { error: 'How many paper boards?' });
+    if (Object.keys(g.players).length + n > MAX_PLAYERS) return json(res, 409, { error: 'That would be too many players for one game.' });
+    let num = Object.values(g.players).reduce((m, p) => Math.max(m, p.paper || 0), 0);
+    const taken = new Set(Object.values(g.players).map(p => p.name.toLowerCase()));
+    const made = [];
+    for (let k = 0; k < n; k++) {
+      num++;
+      let name = list[k] || `Board ${num}`;
+      if (taken.has(name.toLowerCase())) { let c = 2; while (taken.has(`${name.slice(0, 17)} ${c}`.toLowerCase())) c++; name = `${name.slice(0, 17)} ${c}`; }
+      taken.add(name.toLowerCase());
+      const pid = id(12);
+      g.players[pid] = { id: pid, name, card: newCard(), marks: [FREE], gifts: 0, falseClaims: 0, usedLines: [], blackout: false, pendingClaim: false, joinedAt: Date.now(), paper: num };
+      made.push(num);
+    }
+    broadcast(code);
+    json(res, 200, { made });
+  },
+  // the cards to print (only the paper ones)
+  'GET /api/paper': async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const g = G(String(url.searchParams.get('code') || '').toUpperCase());
+    if (!g) return json(res, 404, { error: 'Game not found' });
+    const only = url.searchParams.get('n');
+    const boards = Object.values(g.players).filter(p => p.paper && (!only || String(p.paper) === only)).sort((a, b) => a.paper - b.paper)
+      .map(p => ({ number: p.paper, name: p.name, card: p.card }));
+    json(res, 200, { name: g.name, code: g.code, boards });
+  },
+  // someone with a paper board yelled SANTA BINGO: check it using every number that has been called
+  'POST /api/host/paperclaim': async (req, res) => {
+    const { code, number } = await readBody(req);
+    const g = G(code);
+    if (!g) return json(res, 404, {});
+    const p = Object.values(g.players).find(x => x.paper && String(x.paper) === String(number).replace(/\D/g, ''));
+    if (!p) return json(res, 404, { error: `There is no paper board #${number}.` });
+    if (p.blackout) return json(res, 409, { error: `${p.name} is blacked out already.` });
+    if (p.pendingClaim) return json(res, 409, { error: 'That board is already being checked!' });
+    if (!g.drawn.length) return json(res, 409, { error: 'No numbers have been drawn yet!' });
+    if (g.oneGift && p.gifts > 0 && waitingForGift(g).length) return json(res, 409, { error: `${p.name} already got a gift! (One gift each is on.)` });
+    p.marks = [FREE, ...p.card.map((n, i) => i).filter(i => i !== FREE && g.drawn.includes(p.card[i]))]; // a paper board "has" every called number
+    p.pendingClaim = true;
+    g.review = null;
+    const c = checkClaim(g, p);
+    c.yelled = true; c.paper = p.paper; // you heard them yell it, that's why you're typing the number in
+    g.claims.push(c);
+    broadcast(code);
+    json(res, 200, { ok: true, name: p.name });
+  },
+
+  // the sugar-rush elf: for a whole minute he marks and un-marks spaces on one board at random speeds
+  'POST /api/host/berserk': async (req, res) => {
+    const { code, playerId, stop } = await readBody(req);
+    const g = G(code);
+    if (!g) return json(res, 404, {});
+    if (stop) { if (g.berserk) g.berserk.until = 0; g.berserk = null; broadcast(code); return json(res, 200, { ok: true }); }
+    const p = P(g, playerId);
+    if (!p) return json(res, 404, { error: 'Not in game' });
+    if (p.paper) return json(res, 409, { error: 'The elf can’t get onto a paper board!' });
+    if (g.berserk && g.berserk.until > Date.now()) return json(res, 409, { error: `The sugar-rush elf is already on ${g.berserk.name}'s board!` });
+    if (p.pendingClaim) return json(res, 409, { error: 'Wait until their SANTA BINGO check is done.' });
+    const run = { id: id(10), pid: p.id, name: p.name, until: Date.now() + BERSERK_MS + BERSERK_INTRO_MS, starts: Date.now() + BERSERK_INTRO_MS };
+    g.berserk = run;
+    broadcast(code);
+    // give everyone a few seconds to hear the announcement, then he goes wild
+    const step = () => {
+      const gg = G(code), pp = gg && P(gg, run.pid);
+      if (!gg || gg.berserk !== run || !pp) return;
+      if (Date.now() >= run.until) { gg.berserk = null; broadcast(code); return; }
+      if (Date.now() >= run.starts) {
+        // 1-3 spaces at a time, flipping on or off
+        for (let k = 1 + crypto.randomInt(3); k > 0; k--) {
+          const i = crypto.randomInt(25);
+          if (i === FREE) continue;
+          pp.marks = pp.marks.includes(i) ? pp.marks.filter(x => x !== i) : [...pp.marks, i];
+        }
+        notifyPlayers(code, [pp.id]);
+      }
+      // random speed: frantic bursts and little pauses
+      const r = Math.random();
+      setTimeout(step, r < 0.5 ? 90 + crypto.randomInt(160) : r < 0.85 ? 250 + crypto.randomInt(500) : 800 + crypto.randomInt(900));
+    };
+    setTimeout(step, 50);
+    json(res, 200, { ok: true });
+  },
+
   // kids mode (everyone's phone helps them) and "one gift each"
   'POST /api/host/settings': async (req, res) => {
     const { code, kids, oneGift } = await readBody(req);
@@ -889,7 +997,7 @@ const routes = {
     if (!g) return json(res, 404, {});
     g.drawn = []; g.current = null; g.claims = []; g.review = null; g.pattern = PATTERNS[pattern] ? pattern : 'line'; g.round = (g.round || 1) + 1; g.reviewsLeft = 2;
     for (const p of Object.values(g.players)) {
-      Object.assign(p, { card: newCard(), marks: [FREE], usedLines: [], blackout: false, pendingClaim: false, reviewsLeft: 1 });
+      Object.assign(p, { card: p.paper ? p.card : newCard(), marks: [FREE], usedLines: [], blackout: false, pendingClaim: false, reviewsLeft: 1 }); // paper boards keep their printed card
       if (!keepGifts) { p.gifts = 0; p.falseClaims = 0; p.forfeits = 0; }
     }
     broadcast(code);
@@ -1022,6 +1130,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/stats') return statsPage(req, res, url);
     if (p === '/' || p === '/index.html') { countVisit(req, res, 'home'); return serveFile(res, 'index.html'); }
     if (/^\/host\/[A-Z0-9]+$/i.test(p)) { countVisit(req, res, 'tv'); return serveFile(res, 'host.html'); }
+    if (/^\/print\/[A-Z0-9]+$/i.test(p)) return serveFile(res, 'print.html');
     if (/^\/play\/[A-Z0-9]+$/i.test(p)) { countVisit(req, res, 'phone'); return serveFile(res, 'play.html'); }
     if (p === '/play') { countVisit(req, res, 'phone'); return serveFile(res, 'play.html'); }
     return serveFile(res, p.slice(1));
