@@ -127,3 +127,55 @@ input[type=text] {
 .face svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .face svg.draw .new .ink { stroke-dasharray: 1; stroke-dashoffset: 1; fill-opacity: 0; animation: inkdraw 1.8s ease-in-out .5s forwards; }
 @keyframes inkdraw { 70% { stroke-dashoffset: 0; fill-opacity: 0; } 100% { stroke-dashoffset: 0; fill-opacity: 1; } }
+
+
+/* ================= color themes (⚙️ Settings → 🎨 Colors). Only colors change. ================= */
+/* 🌙 Night */
+body[data-theme="night"] {
+  --green: #2b4c9b; --green-dark: #0a1026; --gold: #ffd166; --red: #d6336c; --red-dark: #8f1d46;
+  --col0: #ef476f; --col1: #06d6a0; --col2: #ffd166; --col3: #4ea8de; --col4: #b388ff;
+  background: radial-gradient(1200px 600px at 50% -10%, #23306b 0%, transparent 60%), radial-gradient(800px 500px at 100% 100%, #3a1b5c 0%, transparent 60%), linear-gradient(160deg, #0a1026, #050814 70%);
+  background-attachment: fixed;
+}
+body[data-theme="night"] .card { background: #1b2440; }
+body[data-theme="night"] .card .cell { background: #26304f; color: #e8ecf7; border-color: #34406a; }
+body[data-theme="night"] .card .cell.free { background: #2b4c9b; border-color: #2b4c9b; }
+body[data-theme="night"] .btn.green { box-shadow: 0 5px 0 #18295a; }
+
+/* ☀️ Light */
+body[data-theme="light"] {
+  --green: #1f8a4c; --green-dark: #e9f2ec; --gold: #e0a800; --snow: #ffffff; --ink: #1d1d1d; --red: #d62839; --red-dark: #a11d2a;
+  color: #1d1d1d;
+  background: radial-gradient(1200px 600px at 50% -10%, #ffffff 0%, transparent 60%), radial-gradient(800px 500px at 100% 100%, #ffe3e3 0%, transparent 60%), linear-gradient(160deg, #fffaf0, #e3efe6 70%);
+  background-attachment: fixed;
+}
+body[data-theme="light"] .panel { background: rgba(255,255,255,.75); border-color: rgba(0,0,0,.1); }
+body[data-theme="light"] .btn.ghost { background: rgba(0,0,0,.07); color: #1d1d1d; }
+body[data-theme="light"] .card { border-color: #e0a800; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+body[data-theme="light"] .card .cell { background: #f6f3ea; }
+body[data-theme="light"] .overlay { background: rgba(255,250,240,.9); }
+body[data-theme="light"] .snow i { color: #b9d7ea; }
+body[data-theme="light"] .mini { background: rgba(0,0,0,.08); }
+body[data-theme="light"] .mini i { background: rgba(0,0,0,.12); }
+
+/* 🪩 Neon Rave */
+body[data-theme="rave"] {
+  --green: #00c2ff; --green-dark: #07000f; --gold: #39ff14; --red: #ff00e6; --red-dark: #9a008a;
+  --col0: #ff00e6; --col1: #39ff14; --col2: #fff700; --col3: #00f0ff; --col4: #b026ff;
+  background: radial-gradient(900px 500px at 15% 0%, rgba(255,0,230,.45) 0%, transparent 60%), radial-gradient(900px 500px at 85% 100%, rgba(0,240,255,.4) 0%, transparent 60%), radial-gradient(700px 400px at 50% 50%, rgba(57,255,20,.18) 0%, transparent 60%), #07000f;
+  background-attachment: fixed;
+  animation: raveHue 12s linear infinite;
+}
+@keyframes raveHue { 0% { background-position: 0 0; } 50% { background-position: 40px 30px; } 100% { background-position: 0 0; } }
+body[data-theme="rave"] .card { background: #0d0016; }
+body[data-theme="rave"] .card { border-color: #ff00e6; box-shadow: 0 0 25px #ff00e6, 0 0 60px rgba(0,240,255,.5); }
+body[data-theme="rave"] .card .cell { background: #160024; color: #fdf6ff; border-color: #00f0ff; box-shadow: inset 0 0 8px rgba(0,240,255,.5); text-shadow: 0 0 6px #00f0ff; }
+body[data-theme="rave"] .card .cell.free { background: #39ff14; color: #07000f; border-color: #39ff14; text-shadow: none; }
+body[data-theme="rave"] .card .head { text-shadow: 0 0 8px rgba(255,255,255,.8); box-shadow: 0 0 12px var(--c); }
+body[data-theme="rave"] .panel { background: rgba(20,0,35,.6); border-color: #b026ff; box-shadow: 0 0 18px rgba(176,38,255,.45); }
+body[data-theme="rave"] .btn { box-shadow: 0 0 14px var(--red), 0 5px 0 var(--red-dark); }
+body[data-theme="rave"] .btn.green { box-shadow: 0 0 14px #00c2ff, 0 5px 0 #00597a; }
+body[data-theme="rave"] .btn.gold { color: #07000f; box-shadow: 0 0 14px #39ff14, 0 5px 0 #1d8a0a; }
+body[data-theme="rave"] .btn.ghost { box-shadow: 0 0 8px rgba(176,38,255,.6); }
+body[data-theme="rave"] .snow i { color: #00f0ff; text-shadow: 0 0 8px #ff00e6; }
+body[data-theme="light"] #patSel, body[data-theme="light"] select { color: #1d1d1d; background: rgba(0,0,0,.06); }

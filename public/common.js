@@ -182,9 +182,11 @@ Sound.sneak = function () {
   [196, 233, 196, 262, 196, 233, 294, 262].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.18, i * 0.27));
 };
 
+Sound.laughVol = (() => { try { const v = parseFloat(localStorage.getItem('santaBingoLaughVol')); return isNaN(v) ? 1 : v; } catch { return 1; } })();
 // creepy little-elf giggle ("hee-hee-hee-hee... heh-heh... heeeee") made live in the browser, with an echo.
 // Returns how long it lasts in seconds. Sound.laughing stays true while it plays (the music ducks under it).
 Sound.elfLaugh = function (vol = 0.55, pitch = 1) { // pitch > 1: faster and higher (the sugar-rush elf)
+  vol *= Sound.laughVol; // the giggle volume from ⚙️ Settings
   this.unlock();
   const ctx = this.ctx, t0 = ctx.currentTime + 0.05;
   // the giggle: [start (s), length (s), pitch (Hz)]

@@ -398,11 +398,72 @@ const KID_DARES = [
   'Give the person next to you a high five! ✋',
 ];
 const FREEZE_MS = 12000;
-const BERSERK_MS = Number(process.env.BERSERK_MS) || 60000, BERSERK_INTRO_MS = Number(process.env.BERSERK_INTRO_MS) || 9000; // one wild minute, after the announcement
+const BERSERK_INTRO_MS = Number(process.env.BERSERK_INTRO_MS) || 9000; // time for the announcement before he goes wild
+const THEMES = ['classic', 'night', 'light', 'rave'];
+const DEFAULT_SETTINGS = {
+  sugarSecs: 30,        // how long the sugar-rush elf goes wild
+  autoSugar: true,      // unleash him by himself on someone tapping lots of numbers that weren't called
+  autoSugarAt: 5,       // ...this many uncalled marks
+  theme: 'classic',     // colors on every screen
+  reviewSecs: 15,       // how long "Review calls" stays on the big screen
+  elfPenalties: true,   // putting the elf on the shelf costs a random penalty (off = always a silly dare)
+};
+// the sugar-rush elf goes wild on one board: marks and un-marks spaces at random speeds
+function startSugar(g, p, auto) {
+  const code = g.code;
+  const ms = SUGAR_MS() || settingsOf(g).sugarSecs * 1000;
+  const run = { id: id(10), pid: p.id, name: p.name, auto: !!auto, until: Date.now() + ms + BERSERK_INTRO_MS, starts: Date.now() + BERSERK_INTRO_MS };
+  g.berserk = run;
+  p.sugarRound = g.round; // he only comes by himself once per round per person
+  broadcast(code);
+  // give everyone a few seconds to hear the announcement, then he goes wild
+  const step = () => {
+    const gg = G(code), pp = gg && P(gg, run.pid);
+    if (!gg || gg.berserk !== run || !pp) return;
+    if (Date.now() >= run.until) { gg.berserk = null; broadcast(code); return; }
+    if (Date.now() >= run.starts) {
+      // 1-3 spaces at a time, flipping on or off
+      for (let k = 1 + crypto.randomInt(3); k > 0; k--) {
+        const i = crypto.randomInt(25);
+        if (i === FREE) continue;
+        pp.marks = pp.marks.includes(i) ? pp.marks.filter(x => x !== i) : [...pp.marks, i];
+      }
+      notifyPlayers(code, [pp.id]);
+    }
+    // random speed: frantic bursts and little pauses
+    const r = Math.random();
+    setTimeout(step, r < 0.5 ? 90 + crypto.randomInt(160) : r < 0.85 ? 250 + crypto.randomInt(500) : 800 + crypto.randomInt(900));
+  };
+  setTimeout(step, 50);
+}
+// someone is tapping a bunch of numbers that were never called? the sugar-rush elf comes out by himself
+function maybeAutoSugar(g, p) {
+  const st = settingsOf(g);
+  if (!st.autoSugar || g.kids || p.paper || p.pendingClaim || !g.drawn.length) return;
+  if (g.berserk && g.berserk.until > Date.now()) return;
+  if (p.sugarRound === g.round) return;
+  const notCalled = p.marks.filter(i => i !== FREE && !g.drawn.includes(p.card[i])).length;
+  if (notCalled >= st.autoSugarAt) startSugar(g, p, true);
+}
+function settingsOf(g) { return Object.assign({}, DEFAULT_SETTINGS, g.settings || {}); }
+function cleanSettings(input, old) {
+  const s = Object.assign({}, DEFAULT_SETTINGS, old || {});
+  if (!input || typeof input !== 'object') return s;
+  const num = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v))));
+  if (input.sugarSecs != null && !isNaN(input.sugarSecs)) s.sugarSecs = num(input.sugarSecs, 10, 120);
+  if (typeof input.autoSugar === 'boolean') s.autoSugar = input.autoSugar;
+  if (input.autoSugarAt != null && !isNaN(input.autoSugarAt)) s.autoSugarAt = num(input.autoSugarAt, 3, 15);
+  if (THEMES.includes(input.theme)) s.theme = input.theme;
+  if (input.reviewSecs != null && !isNaN(input.reviewSecs)) s.reviewSecs = num(input.reviewSecs, 5, 60);
+  if (typeof input.elfPenalties === 'boolean') s.elfPenalties = input.elfPenalties;
+  return s;
+}
+const SUGAR_MS = () => (Number(process.env.BERSERK_MS) || 0); // tests can shorten it
 function elfNap(g, p) {
   const drawn = new Set(g.drawn);
-  const kinds = g.kids ? ['dare'] : ['freeze', 'extra', 'erase', 'dare']; // kids mode: only silly dares, no penalties on the board
-  if (!g.kids && (p.reviewsLeft ?? 1) > 0) kinds.push('noreview');
+  const soft = g.kids || !settingsOf(g).elfPenalties; // kids mode (or penalties switched off): only silly dares
+  const kinds = soft ? ['dare'] : ['freeze', 'extra', 'erase', 'dare'];
+  if (!soft && (p.reviewsLeft ?? 1) > 0) kinds.push('noreview');
   let kind = kinds[crypto.randomInt(kinds.length)];
   const unmarked = p.card.map((_, i) => i).filter(i => i !== FREE && !p.marks.includes(i));
   const marked = p.marks.filter(i => i !== FREE);
@@ -423,7 +484,7 @@ function elfNap(g, p) {
     p.marks = p.marks.filter(i => !idxs.includes(i));
     text = `Before climbing back on the shelf, the elf rubbed out ${idxs.length} of your marks! 🧽 Find ${idxs.length > 1 ? 'them' : 'it'} again!`;
   } else if (kind === 'noreview') { p.reviewsLeft = 0; text = 'The elf took your Review button up to the shelf with him. No review for you this round! 📋📚'; }
-  else { const list = g.kids ? KID_DARES : ELF_DARES; dare = list[crypto.randomInt(list.length)]; text = `The elf only goes back on the shelf if you do this: ${dare}`; }
+  else { const list = soft && g.kids ? KID_DARES : g.kids ? KID_DARES : ELF_DARES; dare = list[crypto.randomInt(list.length)]; text = `The elf only goes back on the shelf if you do this: ${dare}`; }
   p.elfNaps = (p.elfNaps || 0) + 1;
   g.elf = { on: true, holder: null, sleeping: true, event: null, nap: { id: id(10), to: p.id, name: p.name, kind, text, dare, idxs, at: Date.now() } };
   return g.elf.nap;
@@ -493,8 +554,8 @@ function hostView(g) {
     queued: Math.max(0, g.claims.length - 1),
     lines: patternOf(g).shapes.map(l => l.cells),
     pattern: patternInfo(g),
-    kids: !!g.kids, oneGift: !!g.oneGift,
-    berserk: g.berserk && g.berserk.until > Date.now() ? { id: g.berserk.id, pid: g.berserk.pid, name: g.berserk.name, left: g.berserk.until - Date.now() } : null,
+    kids: !!g.kids, oneGift: !!g.oneGift, settings: settingsOf(g),
+    berserk: g.berserk && g.berserk.until > Date.now() ? { id: g.berserk.id, pid: g.berserk.pid, name: g.berserk.name, auto: !!g.berserk.auto, left: g.berserk.until - Date.now(), wild: Math.max(0, g.berserk.starts - Date.now()) } : null,
     waiting: waitingForGift(g).map(p => p.name).sort((a, b) => a.localeCompare(b)),
     elf: g.elf ? { on: true, holderName: g.elf.holder && P(g, g.elf.holder) ? P(g, g.elf.holder).name : null, event: g.elf.event || null, sleeping: !!g.elf.sleeping, nap: g.elf.nap || null } : null,
     patterns: Object.entries(PATTERNS).map(([key, pt]) => ({ key, name: pt.name, emoji: pt.emoji, cells: pt.show || pt.shapes[0].cells })),
@@ -508,7 +569,7 @@ function playerView(g, pid) {
     role: 'player',
     code: g.code, name: g.name, round: g.round,
     current: g.current, drawnCount: g.drawn.length, drawn: g.drawn,
-    kids: !!g.kids, oneGift: !!g.oneGift, readyToWin: readyToWin(g, p),
+    kids: !!g.kids, oneGift: !!g.oneGift, readyToWin: readyToWin(g, p), theme: settingsOf(g).theme, reviewSecs: settingsOf(g).reviewSecs,
     giftWait: !!(g.oneGift && p.gifts > 0 && waitingForGift(g).length),
     master: g.master === pid ? {
       players: Object.values(g.players).map(x => ({ id: x.id, name: x.name, paper: x.paper || 0, busy: !!(x.pendingClaim || x.blackout) })).sort((a, b) => (a.paper - b.paper) || a.name.localeCompare(b.name)),
@@ -783,7 +844,7 @@ const routes = {
   },
 
   'POST /api/mark': async (req, res) => {
-    const { code, playerId, idx } = await readBody(req);
+    const { code, playerId, idx, help } = await readBody(req);
     const g = G(code); const p = P(g, playerId);
     if (!p) return json(res, 404, { error: 'Not in game' });
     const i = Number(idx);
@@ -791,9 +852,10 @@ const routes = {
     if (p.pendingClaim) return json(res, 409, { error: 'Your board is being checked!' });
     if (p.frozenUntil > Date.now()) return json(res, 409, { error: '🧊 Your board is frozen!' });
     if (g.berserk && g.berserk.pid === p.id && g.berserk.until > Date.now()) return json(res, 409, { error: '🍭 The sugar-rush elf has your board! Hands off until he crashes!' });
-    if (g.kids && !p.marks.includes(i) && !g.drawn.includes(p.card[i])) return json(res, 409, { error: 'Not called yet! 👀 Listen for it!', notCalled: true });
+    if (g.kids && help !== false && !p.marks.includes(i) && !g.drawn.includes(p.card[i])) return json(res, 409, { error: 'Not called yet! 👀 Listen for it!', notCalled: true });
     p.marks = p.marks.includes(i) ? p.marks.filter(x => x !== i) : [...p.marks, i];
     notifyPlayers(code, [p.id]);
+    maybeAutoSugar(g, p);
     json(res, 200, { ok: true });
   },
 
@@ -807,7 +869,7 @@ const routes = {
     if (g.claims.length) return json(res, 409, { error: 'Wait — someone is getting checked!' });
     if (g.review) return json(res, 409, { error: 'A review is already on the big screen!' });
     p.reviewsLeft = left - 1;
-    const REVIEW_MS = 15000;
+    const REVIEW_MS = settingsOf(g).reviewSecs * 1000;
     g.review = { name: p.name, at: Date.now(), until: Date.now() + REVIEW_MS };
     const at = g.review.at;
     setTimeout(() => { const gg = G(code); if (gg && gg.review && gg.review.at === at) { gg.review = null; broadcast(code); } }, REVIEW_MS);
@@ -991,40 +1053,20 @@ const routes = {
     if (p.paper) return json(res, 409, { error: 'The elf can’t get onto a paper board!' });
     if (g.berserk && g.berserk.until > Date.now()) return json(res, 409, { error: `The sugar-rush elf is already on ${g.berserk.name}'s board!` });
     if (p.pendingClaim) return json(res, 409, { error: 'Wait until their SANTA BINGO check is done.' });
-    const run = { id: id(10), pid: p.id, name: p.name, until: Date.now() + BERSERK_MS + BERSERK_INTRO_MS, starts: Date.now() + BERSERK_INTRO_MS };
-    g.berserk = run;
-    broadcast(code);
-    // give everyone a few seconds to hear the announcement, then he goes wild
-    const step = () => {
-      const gg = G(code), pp = gg && P(gg, run.pid);
-      if (!gg || gg.berserk !== run || !pp) return;
-      if (Date.now() >= run.until) { gg.berserk = null; broadcast(code); return; }
-      if (Date.now() >= run.starts) {
-        // 1-3 spaces at a time, flipping on or off
-        for (let k = 1 + crypto.randomInt(3); k > 0; k--) {
-          const i = crypto.randomInt(25);
-          if (i === FREE) continue;
-          pp.marks = pp.marks.includes(i) ? pp.marks.filter(x => x !== i) : [...pp.marks, i];
-        }
-        notifyPlayers(code, [pp.id]);
-      }
-      // random speed: frantic bursts and little pauses
-      const r = Math.random();
-      setTimeout(step, r < 0.5 ? 90 + crypto.randomInt(160) : r < 0.85 ? 250 + crypto.randomInt(500) : 800 + crypto.randomInt(900));
-    };
-    setTimeout(step, 50);
+    startSugar(g, p, false);
     json(res, 200, { ok: true });
   },
 
   // kids mode (everyone's phone helps them) and "one gift each"
   'POST /api/host/settings': async (req, res) => {
-    const { code, kids, oneGift } = await readBody(req);
+    const { code, kids, oneGift, settings } = await readBody(req);
     const g = G(code);
     if (!g) return json(res, 404, {});
     if (typeof kids === 'boolean') g.kids = kids;
     if (typeof oneGift === 'boolean') g.oneGift = oneGift;
+    if (settings) g.settings = cleanSettings(settings, g.settings);
     broadcast(code);
-    json(res, 200, { kids: !!g.kids, oneGift: !!g.oneGift });
+    json(res, 200, { kids: !!g.kids, oneGift: !!g.oneGift, settings: settingsOf(g) });
   },
 
   // change how to win in the middle of a round (boards and called numbers stay)

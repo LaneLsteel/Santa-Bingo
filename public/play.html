@@ -307,8 +307,8 @@ let state = null, lastCurrent = undefined, connected = false, lastClaimId = unde
 let lastPat = null;
 let elfHold = null, elfBusy = false, elfLetterFor = null, tourChecked = false, wasReady = false;
 // kid helper: on when the main screen turns on Kids mode, or when this phone switches it on
-let helperMine = localStorage.getItem('santaBingoKidHelper') === 'on';
-const helperOn = () => !!(state && (state.kids || helperMine));
+let helperMine = localStorage.getItem('santaBingoKidHelper') !== 'off'; // on unless this phone switched it off
+const helperOn = () => !!(state && state.kids && helperMine);
 const seenElf = new Set(JSON.parse(localStorage.getItem(KEY + ':elf') || '[]'));
 const seenResults = new Set(JSON.parse(localStorage.getItem(KEY + ':seen') || '[]'));
 
@@ -473,9 +473,10 @@ function render(s) {
     el.classList.toggle('newest', glow && me.card[i] === s.current);
   });
   document.body.classList.toggle('kids', !!s.kids);
+  document.body.dataset.theme = s.theme || 'classic';
   $('helperSw').classList.toggle('on', help);
-  $('helperSw').style.display = s.kids ? 'none' : '';
-  $('helperLocked').textContent = s.kids ? 'ON for everyone ✨' : '';
+  $('helperRow').style.display = s.kids ? '' : 'none'; // the switch only exists in Kids mode
+  $('helperLocked').textContent = '';
   $('tipLine').textContent = help ? 'Glowing numbers were called! Tap them to mark them. ✨' : 'Tap a space when its number is called. Tap again to un-mark it.';
   card.classList.toggle('locked', me.pendingClaim || me.blackout);
   handleSugar(s);
@@ -747,7 +748,7 @@ $('elfTargets').addEventListener('click', async e => {
 });
 
 $('reviewBtn').onclick = async () => {
-  if (!confirm('You only get 1 review this round. Pause the game and put every called number on the big screen for 15 seconds?')) return;
+  if (!confirm(`You only get 1 review this round. Pause the game and put every called number on the big screen for ${(state && state.reviewSecs) || 15} seconds?`)) return;
   try { await api('/api/review', { code: CODE, playerId }); }
   catch (err) { toast(err.message); }
 };
@@ -777,7 +778,7 @@ $('card').addEventListener('click', e => {
   if (helperOn() && !el.classList.contains('on')) Sound.tone(988, 0.12, 'sine', 0.15); // happy little blip
   el.classList.remove('callme', 'newest');
   el.classList.toggle('on');
-  api('/api/mark', { code: CODE, playerId, idx: +el.dataset.i }).catch(err => toast(err.message));
+  api('/api/mark', { code: CODE, playerId, idx: +el.dataset.i, help: helperOn() }).catch(err => toast(err.message));
 });
 
 $('bingoBtn').onclick = async () => {

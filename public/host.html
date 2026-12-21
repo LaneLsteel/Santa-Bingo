@@ -188,10 +188,6 @@
   .waiting.show { display: block; }
   .waiting span { color: #fff; font-weight: 700; }
   /* the little music player (YouTube / Spotify) in the corner */
-  #tunesBox { position: fixed; right: 12px; bottom: 12px; z-index: 40; background: #0b3d2e; border: 3px solid var(--gold); border-radius: 12px; padding: 4px; box-shadow: 0 6px 20px rgba(0,0,0,.45); display: none; }
-  #tunesBox.show { display: block; }
-  #tunesBox .tlab { font-size: 12px; font-weight: 800; color: var(--gold); padding: 0 4px 3px; display: flex; justify-content: space-between; gap: 8px; }
-  #tunesBox .tlab button { background: none; border: 0; color: #fff; cursor: pointer; font-size: 12px; padding: 0; }
   .paperchk { display: none; align-items: center; gap: 6px; margin-top: 6px; background: rgba(0,0,0,.25); border-radius: 12px; padding: 6px 10px; font-weight: 900; font-size: 1.9vh; }
   .paperchk.show { display: flex; }
   .paperchk input { width: 5.5em; font: inherit; font-size: 2vh; padding: 4px 8px; border-radius: 8px; border: 2px solid var(--gold); text-align: center; }
@@ -218,9 +214,6 @@
   #sugarLive .t { font-weight: 900; color: #ffe27a; text-align: center; font-size: 2vh; margin-bottom: .6vh; }
   #sugarLive .card { font-size: 1.6vh; }
   #sugarLive .cell.on { background: #ff4fa3; color: white; }
-  body.has-tunes .plist { padding-bottom: 236px; } /* names never hide behind the music player */
-  body.has-tunes .controls { padding-right: 0; }
-  #tunesBox iframe { display: block; border: 0; border-radius: 8px; }
   .msrc { display: grid; gap: 6px; margin: 6px 0 10px; text-align: left; }
   .msrc label { display: flex; gap: 8px; align-items: flex-start; font-weight: 800; font-size: 2vh; cursor: pointer; }
   .msrc label small { display: block; font-weight: 600; opacity: .75; font-size: 1.6vh; }
@@ -234,6 +227,45 @@
   @keyframes elfrun { to { left: 110vw; } }
   @keyframes elfhop { from { transform: translateY(0) rotate(-8deg); } to { transform: translateY(-2vh) rotate(8deg); } }
   .voicebox { padding: 3vh 3vw; width: min(720px, 90vw); text-align: center; }
+  .setbox { width: min(820px, 94vw); max-height: 92vh; overflow: auto; text-align: left; }
+  .setbox h2 { text-align: center; }
+  .settabs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-bottom: 2vh; }
+  .settabs button { font: inherit; font-weight: 900; font-size: 2vh; border: 0; border-radius: 12px; padding: 8px 14px; background: rgba(255,255,255,.12); color: inherit; cursor: pointer; }
+  .settabs button.on { background: var(--gold); color: #4a2b00; }
+  .setpage { display: none; min-height: 34vh; }
+  .setpage.on { display: block; }
+  .setbox .vrow { justify-content: flex-start; }
+  .setbox .vnote { text-align: left; }
+  .mrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 1.4vh; font-weight: 800; font-size: 2vh; }
+  .mrow select { font: inherit; font-size: 2vh; padding: 8px; border-radius: 10px; }
+  .themes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 1.6vh; }
+  .themes button { font: inherit; font-weight: 900; font-size: 2.4vh; border-radius: 16px; border: 3px solid transparent; padding: 1.4vh; background: rgba(255,255,255,.1); color: inherit; cursor: pointer; display: flex; align-items: center; gap: 12px; }
+  .themes button i { width: 6vh; height: 6vh; border-radius: 12px; flex: none; }
+  .themes button.on { border-color: var(--gold); background: rgba(245,197,66,.18); }
+  /* the SANTA BINGO check: docked on the right, under the names (the ball and buttons stay visible) */
+  .right { display: flex; flex-direction: column; }
+  .right > .scores { flex: 1 1 auto; }
+  body.checking .right > .scores { flex: 0 1 30%; }
+  #verify.docked { position: relative; inset: auto; z-index: 5; flex: 1 1 70%; min-height: 0; display: none; flex-direction: column; gap: 1vh;
+    background: rgba(3,20,14,.92); border: 3px solid var(--gold); border-radius: 20px; padding: 1.2vh 1vw; backdrop-filter: none; overflow: hidden; }
+  #verify.docked.show { display: flex; }
+  #verify.docked h2 { font-size: 3.4vh; text-shadow: none; }
+  #verify.docked h2 .face { --s: 3.4vh !important; }
+  #verify.docked .vbody { gap: 1vw; align-items: flex-start; flex: 1; min-height: 0; }
+  #verify.docked #vcard { width: min(46vh, 23vw); font-size: min(3.8vh, 1.8vw); flex: none; }
+  #verify.docked .vside { width: auto; flex: 1; gap: 1.2vh; min-width: 0; }
+  #verify.docked .verdict { font-size: 2.7vh; padding: 1.6vh 1vw; }
+  #verify.docked .verdict small { font-size: 1.7vh; }
+  #verify.docked .roast { font-size: 2.2vh; padding: 1.4vh 1vw; }
+  #verify.docked .roast .emoji { font-size: 4vh; }
+  #verify.docked .roast::before { display: none; }
+  #verify.docked .vstatus { font-size: 2vh; }
+  #verify.docked .yellask { padding: 1.6vh 1vw; }
+  #verify.docked .yellask .q, #verify.docked.asking .yellask .q { font-size: 2.6vh; margin-bottom: 1.4vh; }
+  #verify.docked .yellask .q .big, #verify.docked.asking .yellask .q .big { font-size: 5vh; }
+  #verify.docked .yellask .btn, #verify.docked.asking .yellask .btn { font-size: 2.1vh; padding: 1.2vh 1vw; }
+  #verify.docked.asking .vside { width: auto; }
+  #verify.docked .vbtns { display: flex; gap: 8px; flex-wrap: wrap; }
   .voicebox h2 { font-family: var(--title); font-size: 6vh; margin: 0 0 2vh; line-height: 1; }
   .voicebox .vrow { display: flex; gap: 10px; align-items: center; justify-content: center; margin-bottom: 1.6vh; font-weight: 800; font-size: 2.2vh; }
   .voicebox .vrow input { width: 2.4vh; height: 2.4vh; }
@@ -311,7 +343,7 @@
         </div>
         <div class="side-btns">
           <button class="btn ghost small" id="undoBtn" title="Put the last ball back">↶ Undo</button>
-          <button class="btn ghost small" id="voiceBtn" title="Voice settings">🔊 Voice</button>
+          <button class="btn ghost small" id="voiceBtn" title="Music, caller voice, elf, colors…">⚙️ Settings</button>
           <button class="btn ghost small" id="musicBtn" title="Christmas music on/off">🎵 Music</button>
           <button class="btn ghost small" id="roundBtn">New round</button>
           <button class="btn ghost small" id="awardsBtn">🏆 Awards</button>
@@ -392,27 +424,65 @@
   </div>
 </div>
 
-<!-- voice settings -->
+<!-- ⚙️ settings -->
 <div class="overlay" id="voiceOverlay">
-  <div class="panel voicebox">
-    <h2>🔊 Voice &amp; music</h2>
-    <label class="vrow"><input type="checkbox" id="voiceOnChk"> Read the balls out loud</label>
-    <div class="vrow"><select id="voiceSel"></select> <button class="btn green small" id="voiceTest">▶ Test</button></div>
-    <div class="vnote">⭐ = natural, human-sounding voice. The best one is picked for you automatically.</div>
-    <div class="vtip" id="voiceTip">🎙️ This browser only has robotic voices. For a much more human voice, open this main screen in
-      <b>Microsoft Edge</b> (it has free “Natural” voices like Guy, Andrew and Aria). The Start Santa Bingo file opens Edge for you.</div>
-    <h3>🎵 Christmas music</h3>
-    <div class="msrc" id="msrc">
-      <label><input type="radio" name="msrc" value="youtube"><span>YouTube <small>Real classic Christmas songs. Paste your own YouTube playlist or video link, or leave it empty for ours. Gets quiet by itself while the caller talks.</small></span></label>
-      <label><input type="radio" name="msrc" value="tab"><span>YouTube in its own tab <small>Same music, but nothing shows on this screen: it plays in a separate browser tab. Leave that tab open and come back here.</small></span></label>
-      <label><input type="radio" name="msrc" value="spotify"><span>Spotify <small>Paste a Spotify playlist link. Press ▶ in the little player. Sign in to Spotify in this browser for full songs (otherwise 30-second clips).</small></span></label>
-      <label><input type="radio" name="msrc" value="builtin"><span>Simple music-box carols <small>Built in, no internet needed.</small></span></label>
-      <label><input type="radio" name="msrc" value="off"><span>Off <small>Playing your own music (Pandora, Alexa, a Bluetooth speaker…).</small></span></label>
+  <div class="panel voicebox setbox">
+    <h2>⚙️ Settings</h2>
+    <div class="settabs" id="setTabs">
+      <button data-t="music" class="on">🎵 Music</button><button data-t="voice">🔊 Caller</button><button data-t="elf">🧝 Elf</button><button data-t="game">🎮 Game</button><button data-t="colors">🎨 Colors</button>
     </div>
-    <div class="mlink" id="mlinkRow"><input type="url" id="mlink" placeholder="Paste a YouTube or Spotify link (optional for YouTube)"><button class="btn green small" id="mlinkGo" type="button">Use this link</button></div>
-    <div class="mlink" id="mtabRow"><button class="btn gold small" id="mtabOpen" type="button">🎵 Open the music tab again</button></div>
-    <div class="vrow">🔈 <input type="range" id="musicVol" min="0" max="1" step="0.05"> 🔊</div>
-    <div class="vnote" id="musicNow"></div>
+
+    <div class="setpage" data-p="music">
+      <div class="msrc" id="msrc">
+        <label><input type="radio" name="msrc" value="radio"><span>📻 Christmas radio <small>Real Christmas songs from a Christmas radio station. Nothing shows on screen, and it gets quieter by itself while the caller talks.</small></span></label>
+        <label><input type="radio" name="msrc" value="link"><span>🔗 My music app <small>Spotify, iHeartRadio, Pandora, Apple Music, Amazon Music, YouTube… paste a link. It opens in its own browser tab and plays from there (those apps don’t let other websites play their music).</small></span></label>
+        <label><input type="radio" name="msrc" value="builtin"><span>🎼 Simple music-box carols <small>Built in, no internet needed.</small></span></label>
+        <label><input type="radio" name="msrc" value="off"><span>🔇 Off <small>Playing music some other way (Alexa, a Bluetooth speaker…).</small></span></label>
+      </div>
+      <div class="mrow" id="stationRow"><span>Station:</span><select id="stationSel"></select></div>
+      <div class="mlink" id="customRow"><input type="url" id="customUrl" placeholder="Paste a radio stream address (…mp3 / …aac)"><button class="btn green small" id="customGo" type="button">Play</button></div>
+      <div class="mlink" id="linkRow"><input type="url" id="mlink" placeholder="Paste your Spotify / iHeartRadio / Pandora / Apple / Amazon / YouTube link"><button class="btn green small" id="mlinkGo" type="button">Open ▶</button></div>
+      <div class="vrow">🔈 <input type="range" id="musicVol" min="0" max="1" step="0.05"> 🔊</div>
+      <label class="vrow"><input type="checkbox" id="duckChk"> Turn the music down while the caller talks</label>
+      <div class="vnote" id="musicNow"></div>
+    </div>
+
+    <div class="setpage" data-p="voice">
+      <label class="vrow"><input type="checkbox" id="voiceOnChk"> Read the balls out loud</label>
+      <div class="vrow"><select id="voiceSel"></select> <button class="btn green small" id="voiceTest">▶ Test</button></div>
+      <div class="vnote">⭐ = natural, human-sounding voice. The best one is picked for you automatically.</div>
+      <div class="vtip" id="voiceTip">🎙️ This browser only has robotic voices. For a much more human voice, open this main screen in
+        <b>Microsoft Edge</b> (it has free “Natural” voices like Guy, Andrew and Aria).</div>
+    </div>
+
+    <div class="setpage" data-p="elf">
+      <div class="vnote">Turn the Naughty Elf on and off with the switch at the top of the main screen.</div>
+      <h3>🍭 Sugar-rush elf</h3>
+      <label class="vrow"><input type="checkbox" id="autoSugarChk"> Comes out by himself when someone taps lots of numbers that weren’t called</label>
+      <div class="mrow"><span>…after this many uncalled taps:</span><select id="autoSugarAt"><option value="4">4 (strict)</option><option value="5">5</option><option value="6">6</option><option value="8">8</option><option value="10">10 (relaxed)</option></select></div>
+      <div class="mrow"><span>He goes wild for:</span><select id="sugarSecs"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option><option value="90">1½ minutes</option></select></div>
+      <div class="vnote">You can always send him yourself: click a name on the Gift Board → 🍭.</div>
+      <h3>📚 Elf on the shelf</h3>
+      <label class="vrow"><input type="checkbox" id="penaltyChk"> Putting the elf on the shelf costs a random penalty (off = always a silly dare)</label>
+      <h3>😈 Elf giggle</h3>
+      <div class="vrow">🔈 <input type="range" id="laughVol" min="0" max="1" step="0.05"> 🔊 <button class="btn green small" id="laughTest" type="button">▶ Test</button></div>
+    </div>
+
+    <div class="setpage" data-p="game">
+      <div class="mrow"><span>📋 “Review calls” stays on screen for:</span><select id="reviewSecs"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option></select></div>
+      <div class="vnote">Speed, Kids mode, One gift each and the Naughty Elf are right on the main screen.</div>
+    </div>
+
+    <div class="setpage" data-p="colors">
+      <div class="themes" id="themes">
+        <button data-th="classic"><i style="background:linear-gradient(135deg,#0b3d2e,#5a0716)"></i>🎄 Classic</button>
+        <button data-th="night"><i style="background:linear-gradient(135deg,#0a1026,#2a1b5c)"></i>🌙 Night</button>
+        <button data-th="light"><i style="background:linear-gradient(135deg,#fffaf0,#e3efe6)"></i>☀️ Light</button>
+        <button data-th="rave"><i style="background:linear-gradient(135deg,#ff00e6,#00f0ff,#39ff14)"></i>🪩 Neon Rave</button>
+      </div>
+      <div class="vnote">Changes the colors on the main screen and everyone’s phone. Nothing else.</div>
+    </div>
+
     <button class="btn gold" id="voiceClose">Done</button>
   </div>
 </div>
@@ -434,11 +504,9 @@
 <div id="sugar"><div class="box"><div class="big">🍭🧝🍬</div><h2>SUGAR RUSH!</h2><p id="sugarText"></p><div class="tgt" id="sugarTgt"></div></div></div>
 <div id="sugarLive"><div class="t" id="sugarLiveT"></div><div class="card" id="sugarCard"></div></div>
 
-<!-- the little music player in the corner -->
-<div id="tunesBox"><div class="tlab"><span class="tname">🎵 Christmas music</span><button id="tunesHide" type="button" title="Turn the music off">✕</button></div><div id="tunesHolder"></div></div>
 
 <!-- verification overlay -->
-<div class="overlay verify" id="verify">
+<div class="verify docked" id="verify">
   <h2 id="vtitle"></h2>
   <div class="vbody">
     <div class="card" id="vcard"></div>
@@ -462,6 +530,7 @@
 </div>
 
 <script src="/common.js"></script>
+<script>document.addEventListener('DOMContentLoaded', () => { const v = document.getElementById('verify'), r = document.querySelector('.right'); if (v && r) r.appendChild(v); });</script>
 <script src="/music.js"></script>
 <script src="/tunes.js"></script>
 <script>
@@ -522,7 +591,7 @@ function render(s) {
     // stop every timer, the music and the voice: nothing on this page is needed any more
     auto = false;
     const last = setTimeout(() => {}); for (let i = 0; i <= last; i++) { clearTimeout(i); clearInterval(i); }
-    try { Music.on = false; Music.duckWhen = () => false; if (Music.master) Music.master.gain.value = 0; speechSynthesis.cancel(); if (Tunes.yt) Tunes.yt.destroy(); } catch {}
+    try { Music.on = false; Music.duckWhen = () => false; if (Music.master) Music.master.gain.value = 0; speechSynthesis.cancel(); if (Tunes.audio) Tunes.audio.pause(); } catch {}
     document.body.innerHTML = '<h1 style="text-align:center;margin-top:30vh;padding:0 5vw">This game isn’t there anymore.<br><small style="font-size:.55em;opacity:.8">It was deleted, or the online server went to sleep and reset.</small><br><a href="/" style="color:gold">Start a new game</a></h1>';
     return;
   }
@@ -556,6 +625,8 @@ function render(s) {
   wt.classList.toggle('show', !!s.oneGift && s.players.length > 0);
   wt.innerHTML = !s.waiting.length ? '🎉 Everyone has a gift! Anyone can win again.' : `⏳ Still waiting for a gift (${s.waiting.length}): <span>${s.waiting.map(esc).join(', ')}</span>`;
   $('kidsChk').checked = !!s.kids; $('oneGiftChk').checked = !!s.oneGift;
+  document.body.dataset.theme = (s.settings && s.settings.theme) || 'classic';
+  if ($('voiceOverlay').classList.contains('show')) showGameSettings();
   $('paperChk').classList.toggle('show', s.players.some(p => p.paper));
   if ($('paperOverlay').classList.contains('show')) showPaperHave();
   renderSugar(s);
@@ -604,7 +675,8 @@ function render(s) {
   if (peekId) renderPeek();
   $('drawBtn').textContent = s.drawn.length >= 75 ? 'All balls drawn!' : '🎅 DRAW';
 
-  // verification
+  // verification (docked on the right, under the names)
+  document.body.classList.toggle('checking', !!s.claim);
   if (s.claim) runVerify(s.claim, s.queued);
   else if (verifyId) { verifyId = null; $('verify').classList.remove('show'); }
   else $('verify').classList.remove('show');
@@ -947,7 +1019,7 @@ $('oneGiftChk').onchange = async () => {
 $('elfRandom').onclick = async () => { try { await api('/api/host/elf/random', { code: CODE }); } catch (e) { toast(e.message); } };
 
 // ---------- voice ----------
-function showVoice() { $('voiceBtn').textContent = Voice.on ? '🔊 Voice on' : '🔇 Voice off'; }
+function showVoice() { $('voiceOnChk').checked = Voice.on; }
 function fillVoices() {
   const vs = Voice.list();
   if (!Voice.voice) Voice.pick();
@@ -957,7 +1029,14 @@ function fillVoices() {
   $('voiceTip').style.display = hasNatural ? 'none' : 'block';
   $('voiceOnChk').checked = Voice.on;
 }
-$('voiceBtn').onclick = () => { fillVoices(); $('voiceOverlay').classList.add('show'); };
+$('voiceBtn').onclick = () => { fillVoices(); showMusic(); showGameSettings(); $('voiceOverlay').classList.add('show'); };
+// settings tabs
+$('setTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-t]'); if (!b) return;
+  document.querySelectorAll('#setTabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.setpage').forEach(pg => pg.classList.toggle('on', pg.dataset.p === b.dataset.t));
+});
+document.querySelector('.setpage[data-p="music"]').classList.add('on');
 $('voiceSel').onchange = () => { Voice.choose($('voiceSel').value); Voice.say('S... 12! Ho ho ho!'); };
 $('voiceTest').onclick = () => { const was = Voice.on; Voice.on = true; Voice.say('Ho ho ho! Next up... A... 20!'); Voice.on = was; };
 $('voiceOnChk').onchange = () => { Voice.on = $('voiceOnChk').checked; localStorage.setItem('santaBingoVoice', Voice.on ? 'on' : 'off'); showVoice(); };
@@ -967,47 +1046,73 @@ showVoice();
 
 // ---------- background music ----------
 Music.duckWhen = Tunes.duckWhen = () => Voice.busy || Sound.laughing || !!(state && (state.claim || state.review)) || $('awardsOverlay').classList.contains('show');
+$('stationSel').innerHTML = Tunes.STATIONS.map(st => `<option value="${st.id}">${esc(st.name)} — ${esc(st.note)}</option>`).join('') + '<option value="custom">📡 My own radio stream…</option>';
 function showMusic() {
   const off = !Tunes.on || Tunes.src === 'off';
   $('musicBtn').textContent = off ? '🔇 Music off' : '🎵 Music on';
   document.querySelectorAll('#msrc input').forEach(r => (r.checked = r.value === (Tunes.on ? Tunes.src : 'off')));
-  $('mlinkRow').style.display = Tunes.on && (Tunes.src === 'youtube' || Tunes.src === 'spotify' || Tunes.src === 'tab') ? 'flex' : 'none';
-  $('mtabRow').style.display = Tunes.on && Tunes.src === 'tab' ? 'flex' : 'none';
-  $('mlink').placeholder = Tunes.src === 'spotify' ? 'Paste a Spotify playlist link here' : 'Paste a YouTube playlist or video link (optional)';
-  if (document.activeElement !== $('mlink')) $('mlink').value = Tunes.url;
+  const radio = Tunes.on && Tunes.src === 'radio';
+  $('stationRow').style.display = radio ? 'flex' : 'none';
+  $('stationSel').value = Tunes.station;
+  $('customRow').style.display = radio && Tunes.station === 'custom' ? 'flex' : 'none';
+  if (document.activeElement !== $('customUrl')) $('customUrl').value = Tunes.custom;
+  $('linkRow').style.display = Tunes.on && Tunes.src === 'link' ? 'flex' : 'none';
+  if (document.activeElement !== $('mlink')) $('mlink').value = Tunes.link;
   $('musicVol').value = Tunes.vol;
+  $('duckChk').checked = Tunes.duck;
   $('musicNow').textContent = Tunes.nowPlaying();
 }
 $('musicBtn').onclick = () => {
   Sound.unlock();
-  if (Tunes.src === 'off') Tunes.src = 'youtube';
+  if (Tunes.src === 'off') Tunes.src = 'radio';
   Tunes.on = !Tunes.on; Tunes.save(); Tunes.start(); showMusic();
   toast(Tunes.on ? '🎵 Christmas music on' : 'Music off');
 };
-$('mtabOpen').onclick = () => Tunes.openTab();
-$('tunesHide').onclick = () => { Tunes.on = false; Tunes.save(); Tunes.apply(); showMusic(); toast('Music off (turn it back on with 🎵 Music)'); };
 $('msrc').addEventListener('change', e => {
   const v = e.target.value;
   if (v === 'off') Tunes.on = false; else { Tunes.on = true; Tunes.src = v; }
-  if (v === 'tab') { if (Tunes.parse(Tunes.url)?.kind === 'spotify') Tunes.url = ''; Tunes.save(); Tunes.openTab(); toast('🎵 Music opened in its own tab. Press ▶ there if needed, then come back to this tab.'); }
-  if (v === 'spotify' && !Tunes.parse(Tunes.url)?.kind?.startsWith('spotify')) Tunes.url = Tunes.parse(Tunes.url)?.kind === 'spotify' ? Tunes.url : '';
-  if (v === 'youtube' && Tunes.parse(Tunes.url)?.kind === 'spotify') Tunes.url = '';
   Tunes.save(); Tunes.start(); showMusic();
+  if (v === 'link' && Tunes.link) Tunes.openLink();
 });
+$('stationSel').onchange = () => { Tunes.station = $('stationSel').value; Tunes.fails = 0; Tunes.save(); Tunes.start(); showMusic(); if (Tunes.station === 'custom' && !Tunes.custom) $('customUrl').focus(); };
+$('customGo').onclick = () => { Tunes.custom = $('customUrl').value.trim(); Tunes.save(); Tunes.playingUrl = ''; Tunes.start(); showMusic(); };
 $('mlinkGo').onclick = () => {
-  const url = $('mlink').value.trim(), got = Tunes.parse(url);
-  if (url && !got) return toast('Hmm, that doesn’t look like a YouTube or Spotify link.');
-  if (got) Tunes.src = got.kind === 'youtube' && Tunes.src === 'tab' ? 'tab' : got.kind;
-  if (Tunes.src === 'tab') { Tunes.url = url; Tunes.save(); Tunes.openTab(); }
-  Tunes.url = url; Tunes.on = true; Tunes.save(); Tunes.start(); showMusic();
-  toast(got ? `🎵 Playing your ${got.kind === 'spotify' ? 'Spotify' : 'YouTube'} link!` : '🎵 Playing our classic Christmas playlist');
+  const url = $('mlink').value.trim();
+  if (!url) return toast('Paste a link from your music app first (Spotify, iHeartRadio, Pandora…).');
+  Tunes.link = url; Tunes.src = 'link'; Tunes.on = true; Tunes.save(); Tunes.apply(); Tunes.openLink(); showMusic();
+  toast(`🎵 ${Tunes.service(url)} opened in its own tab. Press play there, then come back to this tab.`);
 };
 $('musicVol').oninput = () => { Tunes.vol = +$('musicVol').value; Music.setVol(Tunes.vol); Tunes.save(); };
+$('duckChk').onchange = () => { Tunes.duck = $('duckChk').checked; Tunes.save(); };
 setInterval(() => { if ($('voiceOverlay').classList.contains('show')) $('musicNow').textContent = Tunes.nowPlaying(); }, 700);
 // browsers only allow sound after a click, so any click on the main screen starts the music
 document.addEventListener('click', () => { Sound.unlock(); if (!Tunes.started) Tunes.start(); }, true);
 Tunes.apply();
 showMusic();
+
+// ---------- game settings (saved with the game, so every screen uses them) ----------
+function showGameSettings() {
+  const st = state && state.settings; if (!st) return;
+  $('autoSugarChk').checked = st.autoSugar;
+  $('autoSugarAt').value = String(st.autoSugarAt);
+  $('sugarSecs').value = String(st.sugarSecs);
+  $('penaltyChk').checked = st.elfPenalties;
+  $('reviewSecs').value = String(st.reviewSecs);
+  document.querySelectorAll('#themes button').forEach(b => b.classList.toggle('on', b.dataset.th === st.theme));
+  $('laughVol').value = Sound.laughVol;
+}
+async function saveSetting(obj, msg) {
+  try { await api('/api/host/settings', { code: CODE, settings: obj }); if (msg) toast(msg); }
+  catch (e) { toast(e.message); }
+}
+$('autoSugarChk').onchange = () => saveSetting({ autoSugar: $('autoSugarChk').checked }, $('autoSugarChk').checked ? '🍭 The sugar-rush elf will catch cheaters by himself' : 'Sugar-rush elf only comes when you send him');
+$('autoSugarAt').onchange = () => saveSetting({ autoSugarAt: +$('autoSugarAt').value });
+$('sugarSecs').onchange = () => saveSetting({ sugarSecs: +$('sugarSecs').value }, `🍭 Sugar rush now lasts ${$('sugarSecs').selectedOptions[0].text}`);
+$('penaltyChk').onchange = () => saveSetting({ elfPenalties: $('penaltyChk').checked });
+$('reviewSecs').onchange = () => saveSetting({ reviewSecs: +$('reviewSecs').value });
+$('themes').addEventListener('click', e => { const b = e.target.closest('button[data-th]'); if (b) saveSetting({ theme: b.dataset.th }); });
+$('laughVol').oninput = () => { Sound.laughVol = +$('laughVol').value; localStorage.setItem('santaBingoLaughVol', String(Sound.laughVol)); };
+$('laughTest').onclick = () => Sound.elfLaugh();
 
 // ---------- controls ----------
 async function draw() {
@@ -1130,7 +1235,7 @@ $('masterBtn').onclick = async () => {
 // ---------- the sugar-rush elf ----------
 $('sugarBtn').onclick = async () => {
   const p = state && state.players.find(x => x.id === peekId);
-  if (!p || !confirm(`Send the sugar-rush elf onto ${p.name}'s board for a whole minute? He'll mark and un-mark spaces like crazy.`)) return;
+  if (!p || !confirm(`Send the sugar-rush elf onto ${p.name}'s board for ${state.settings.sugarSecs} seconds? He'll mark and un-mark spaces like crazy.`)) return;
   try { await api('/api/host/berserk', { code: CODE, playerId: p.id }); closePeek(); }
   catch (err) { toast(err.message); }
 };
@@ -1145,9 +1250,9 @@ function renderSugar(s) {
   const id = b ? b.id : null;
   if (lastSugar !== undefined && id && id !== lastSugar) {
     // the big announcement
-    const line = SUGAR_LINES[Math.floor(Math.random() * SUGAR_LINES.length)](b.name);
+    const line = (b.auto ? `Hold on! The naughty elf just caught ${b.name} tapping numbers that were never called! ` : '') + SUGAR_LINES[Math.floor(Math.random() * SUGAR_LINES.length)](b.name);
     $('sugarText').textContent = '🍬 ' + line.replace(/\.\.\. and .*$/, '!').replace(/^Uh oh\. |^Breaking news! |^Oh no! /, '') + ' 🥞';
-    $('sugarTgt').textContent = `➡️ ${b.name}'s board — for a whole minute!`;
+    $('sugarTgt').textContent = `${b.auto ? '🕵️ Caught tapping numbers that were never called! ' : ''}➡️ ${b.name}'s board for ${state.settings.sugarSecs} seconds!`;
     $('sugar').classList.add('show');
     Sound.unlock(); Sound.elfLaugh(0.6, 1.45);
     const shownAt = Date.now();

@@ -64,14 +64,17 @@ guests join by scanning a QR code with their phones.
   pointing hand, numbers that weren't called can't be marked, the SANTA BINGO button lights up gold when a kid
   really has it, each ball is said twice, there are no roasts or 🤡 (just "Not yet! Good try!"), the elf only
   draws friendly doodles and never touches a board, and putting the elf on the shelf is always a silly dare.
-  Each phone also has its own **Kid helper** switch for when Kids mode is off.
+  The **🧒 Kid helper** switch only shows on phones while Kids mode is on (it starts on; a kid can switch theirs off).
 - **Only the winning line gets checked.** When someone hits SANTA BINGO, the main screen only checks the line they
   completed (or, if it's not a bingo, the full line they were going for). Tapping every space and waiting for the
   check doesn't reveal which numbers weren't called anymore. A 🕵️ next to someone's name on the Gift Board means
   4+ of their marks were never called.
-- **🍭 Sugar-rush elf:** click a name on the Gift Board, then **Unleash the sugar-rush elf**. The TV announces that the
-  elf ate a mountain of candy canes and syrup, then for a whole minute he marks and un-marks spaces on that board at
-  random speeds (they can't tap or claim until he crashes). The TV shows their board live.
+- **🍭 Sugar-rush elf:** he comes out **by himself** when someone taps 5 numbers that were never called (once per
+  person per round, never in Kids mode), and you can still send him yourself: click a name on the Gift Board →
+  **Unleash the sugar-rush elf**. For 30 seconds he marks and un-marks spaces on that board at random speeds (they
+  can't tap or claim until he crashes), and the TV shows their board live.
+- **The SANTA BINGO check board** shows on the right side of the main screen, under the Gift Board names, so the
+  ball, DRAW and all the buttons stay visible.
 - **📄 Paper boards** for kids without a phone: click **📄 Paper**, type how many (or their names), and a print page opens
   with 2 big boards per sheet, each with a board number. When a paper player yells SANTA BINGO, type their board number
   in the 📄 box under the buttons: the TV checks it against the called numbers. Paper boards keep the same card every
@@ -82,20 +85,21 @@ guests join by scanning a QR code with their phones.
   closes by itself the moment the first ball is drawn.
 - **👑 Master phone:** click a name on the Gift Board → **Make master phone**. That phone can **📸 scan the QR code** on a
   paper board (or type its number) to put it up on the TV, check any phone player, and answer "did they yell it?".
-- **🎵 YouTube in its own tab:** in 🔊 Voice, pick this to play the music in a separate browser tab, so nothing shows on
-  the game screen (it still gets quieter while the caller talks).
 - **🎁 One gift each**: someone who already won waits (their button says so) until everyone has a gift; the Gift
   Board shows who is still waiting.
-- **🎵 Music** (in **🔊 Voice**): real classic Christmas songs from YouTube by default (or paste your own YouTube or
-  Spotify link), the simple built-in carols, or Off if you play your own music. YouTube gets quiet by itself
-  while the caller talks.
+- **⚙️ Settings** (button under DRAW) has tabs:
+  - **🎵 Music:** 📻 Christmas radio (default; pick a station, nothing shows on screen, gets quieter while the caller
+    talks), 🔗 My music app (paste a Spotify, iHeartRadio, Pandora, Apple Music, Amazon or YouTube link; it opens in
+    its own tab, because those apps don't let other websites play their music), 🎼 built-in carols, or 🔇 Off.
+  - **🔊 Caller:** voice on/off, which voice, test.
+  - **🧝 Elf:** sugar-rush elf auto on/off, how many uncalled taps, how long he lasts; whether the elf on the shelf
+    costs a penalty or is always a silly dare; elf giggle volume.
+  - **🎮 Game:** how long Review calls stays open.
+  - **🎨 Colors:** Classic, 🌙 Night, ☀️ Light or 🪩 Neon Rave (changes colors on the TV and every phone).
+  The Naughty Elf and Kids mode switches and the speed buttons stay on the main screen.
 - **Quick-start tour:** the first time someone joins on their phone, a short tour spotlights each part of the screen
   with a pointing arrow (the ball, tapping to mark, the win pattern, SANTA BINGO, Review calls, gifts, the elf).
   They can **Skip** at any step. It only shows once per phone; **❓ How to play** at the bottom replays it.
-- **🎵 Music** plays Christmas carols in the background on the main screen (Jingle Bells, Deck the Halls,
-  We Wish You a Merry Christmas, Joy to the World) with sleigh bells. It starts after your first click on the
-  main screen and gets quiet by itself while the caller talks and during SANTA BINGO checks.
-  Click **🎵 Music** to turn it on/off; the volume slider is in **🔊 Voice**.
 - Run several games at once from the home page; each has its own QR code.
 
 Games are saved to games-data.json, so restarting the computer or server won't lose them.
