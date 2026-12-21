@@ -184,6 +184,8 @@
   .elfbox input { width: 2.4vh; height: 2.4vh; accent-color: #2a9d4a; }
   .kidsbox { flex-direction: column; align-items: flex-start; gap: 4px; padding: 6px 12px; }
   .kidsbox label { font-size: 1.9vh; }
+  .pile { float: right; font-family: 'Nunito', sans-serif; font-size: 1.9vh; font-weight: 900; background: rgba(0,0,0,.2); color: var(--gold); border-radius: 999px; padding: 4px 12px; margin-top: .6vh; display: none; }
+  .pile.low { background: var(--red); color: white; }
   .waiting { margin: -4px 0 8px; font-weight: 800; font-size: 1.9vh; color: var(--gold); background: rgba(0,0,0,.18); border-radius: 10px; padding: 6px 10px; display: none; }
   .waiting.show { display: block; }
   .waiting span { color: #fff; font-weight: 700; }
@@ -375,7 +377,7 @@
     </div>
     <div class="right">
       <div class="panel scores">
-        <h2>🎁 Gift Board <small id="pcount"></small></h2>
+        <h2><span id="boardTitle">🎁 Gift Board</span> <small id="pcount"></small><span class="pile" id="pileChip"></span></h2>
         <div class="waiting" id="waiting"></div>
         <div class="plist" id="plist"></div>
       </div>
@@ -450,7 +452,7 @@
   <div class="panel voicebox setbox">
     <h2><span id="statsGear" title="⚙️">⚙️</span> Settings</h2>
     <div class="settabs" id="setTabs">
-      <button data-t="music" class="on">🎵 Music</button><button data-t="voice">🔊 Caller</button><button data-t="elf">🧝 Elf</button><button data-t="roast">🤦 Insults</button><button data-t="game">🎮 Game</button><button data-t="colors">🎨 Colors</button>
+      <button data-t="music" class="on">🎵 Music</button><button data-t="voice">🔊 Caller</button><button data-t="elf">🧝 Elf</button><button data-t="gifts">🎁 Gifts</button><button data-t="roast">🤦 Insults</button><button data-t="game">🎮 Game</button><button data-t="colors">🎨 Colors</button>
     </div>
 
     <div class="setpage" data-p="music">
@@ -489,10 +491,31 @@
       <div class="vrow">🔈 <input type="range" id="laughVol" min="0" max="1" step="0.05"> 🔊 <button class="btn green small" id="laughTest" type="button">▶ Test</button></div>
     </div>
 
+    <div class="setpage" data-p="gifts">
+      <label class="vrow"><input type="checkbox" id="giftsOnChk"> 🎁 Gift exchange (off = winners just get bragging rights 🏆)</label>
+      <div id="giftOpts">
+        <h3>A real SANTA BINGO gets…</h3>
+        <div class="msrc" id="giftRule">
+          <label><input type="radio" name="giftRule" value="choice"><span>🎁 A new gift OR a steal <small>Their choice: pick from the pile or steal from someone.</small></span></label>
+          <label><input type="radio" name="giftRule" value="newOnly"><span>🆕 New gifts only <small>No stealing. Everyone picks from the pile.</small></span></label>
+          <label><input type="radio" name="giftRule" value="stealOnly"><span>🦹 Steals only <small>You can only steal, never pick a new gift. (Hand out the gifts first.)</small></span></label>
+          <label><input type="radio" name="giftRule" value="pileFirst"><span>📦 New until the pile runs out, then steals <small>Set how many gifts are under the tree below.</small></span></label>
+        </div>
+        <div class="mrow"><span>🎄 Gifts under the tree:</span><input type="number" id="pileSize" min="0" max="300" placeholder="0" style="width:6em;font:inherit;padding:8px;border-radius:10px;border:0"><span class="vnote" style="margin:0">0 = don’t count. Shows “gifts left” on the main screen.</span></div>
+        <div id="stealOpts">
+          <h3>🦹 Steal rules</h3>
+          <div class="mrow"><span>A gift is safe after it’s been stolen:</span><select id="stealFreeze"><option value="0">Never: everything is on limits</option><option value="1">1 time</option><option value="2">2 times</option><option value="3">3 times</option></select></div>
+          <label class="vrow"><input type="checkbox" id="noStealBackChk"> No stealing right back the gift that was just stolen from you</label>
+          <label class="vrow" id="blackoutRow"><input type="checkbox" id="blackoutStealChk"> A ⭐ blackout can steal ANY gift, even safe ones</label>
+        </div>
+        <div class="vnote">The main screen, the caller and the winner’s phone say exactly what they get. 🎁 One gift each is still on the main screen. Starting a new round with gifts reset fills the pile again.</div>
+      </div>
+    </div>
+
     <div class="setpage" data-p="roast">
       <div class="msrc" id="roastMode">
         <label><input type="radio" name="roastMode" value="classic"><span>😏 Classic roasts <small>The family-friendly burns you get now for a fake SANTA BINGO.</small></span></label>
-        <label><input type="radio" name="roastMode" value="adult"><span>🔥 Adult roast (18+) <small>No mercy. Swearing and brutal burns. Asks for a birthday first, and Kids mode always switches it back to kid-friendly.</small></span></label>
+        <label><input type="radio" name="roastMode" value="adult"><span>🔥 Adult roast (18+) <small>The heat is turnt up. Asks for a birthday first, and Kids mode always keeps it kid-friendly.</small></span></label>
       </div>
       <h3>✍️ Your own insults</h3>
       <div class="vnote">One per line. <b>{name}</b> becomes the person’s name, like: <i>{name}, put the eggnog down!</i> Yours get used first.</div>
@@ -523,13 +546,13 @@
 <div class="overlay" id="ageOverlay">
   <div class="panel voicebox agebox">
     <h2>🔥 Adult roast mode</h2>
-    <p>This mode swears and roasts people hard. Type your birthday to show you’re 18 or older.</p>
+    <p>The heat is turnt up. Type your birthday to show you’re 18 or older.</p>
     <div class="agerow">
       <input id="ageM" inputmode="numeric" maxlength="2" placeholder="MM" aria-label="Birth month">/
       <input id="ageD" inputmode="numeric" maxlength="2" placeholder="DD" aria-label="Birth day">/
       <input id="ageY" inputmode="numeric" maxlength="4" placeholder="YYYY" aria-label="Birth year">
     </div>
-    <label class="vrow"><input type="checkbox" id="ageOk"> I’m 18 or older and everyone playing is okay with adult language</label>
+    <label class="vrow"><input type="checkbox" id="ageOk"> I’m 18 or older and everyone playing is okay with it</label>
     <div class="err" id="ageErr"></div>
     <div class="vrow"><button class="btn ghost" id="ageNo" type="button">Never mind</button><button class="btn" id="ageYes" type="button">🔥 Turn it on</button></div>
   </div>
@@ -596,6 +619,7 @@
 <script>
 const CODE = location.pathname.split('/').pop().toUpperCase();
 const $ = id => document.getElementById(id);
+const giftIcon = () => (state && state.settings && state.settings.giftsOn === false ? '🏆' : '🎁');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const EXTRA_ROASTS = ['AGAIN?! Get your eyes checked!', 'Wow. Just wow.', 'The elves are laughing at you.', 'Somebody take away their eggnog.'];
 makeSnow(30);
@@ -680,6 +704,11 @@ function render(s) {
 
   // players
   $('pcount').textContent = `${s.players.length} player${s.players.length === 1 ? '' : 's'}`;
+  const gs = s.settings || {};
+  $('boardTitle').textContent = gs.giftsOn === false ? '🏆 Scoreboard' : '🎁 Gift Board';
+  const pileLeft = gs.giftsOn !== false && gs.pileSize ? Math.max(0, gs.pileSize - (s.giftsOut || 0)) : null;
+  $('pileChip').style.display = pileLeft === null ? 'none' : 'inline-block';
+  if (pileLeft !== null) { $('pileChip').textContent = pileLeft ? `🎁 ${pileLeft} left in the pile` : '🎁 Pile empty: steals only!'; $('pileChip').classList.toggle('low', pileLeft <= 2); }
   // "one gift each": show who is still waiting for their first gift
   const wt = $('waiting');
   wt.classList.toggle('show', !!s.oneGift && s.players.length > 0);
@@ -700,7 +729,7 @@ function render(s) {
       ${p.falseClaims ? `<span title="false bingos">🤡${p.falseClaims > 1 ? '×' + p.falseClaims : ''}</span>` : ''}
       ${p.blackout ? '<span title="blacked out — no more gifts">⭐ OUT</span>' : ''}
       ${p.notCalled >= 4 ? `<span class="sus" title="${p.notCalled} marked spaces were never called. Tapping everything? Click to peek (and maybe unleash the sugar-rush elf 🍭)">🕵️</span>` : ''}
-      <span class="gifts">🎁 ${p.gifts}</span>
+      <span class="gifts">${giftIcon()} ${p.gifts}</span>
       <button class="kick" title="Remove player" onclick="event.stopPropagation(); kick('${p.id}')">×</button>
     </div>`).join('') : '<div class="noone">Nobody yet — show the QR code! 📱</div>';
   // newest first on the join screen, so you can see people arriving
@@ -865,10 +894,12 @@ async function runVerify(c, queued) {
   const lines = c.newLineNames.join(' + ');
   if (c.verdict === 'blackout') {
     v.className = 'verdict black';
-    v.innerHTML = `⭐ BLACKOUT! ⭐<br>${esc(c.name)}, pick your gift!<small>Your board is full — no more gift exchanges for you after this one.</small>`;
+    const gw = c.gift || { head: `${c.name}, pick your gift!`, rule: '' };
+    v.innerHTML = `⭐ BLACKOUT! ⭐<br>${esc(gw.head)}<small>${esc(gw.rule ? gw.rule + ' ' : '')}Your board is full — ${state.settings && !state.settings.giftsOn ? 'you’re done for this round.' : 'no more gift exchanges for you after this one.'}</small>`;
   } else if (c.verdict === 'bingo') {
     v.className = 'verdict good';
-    v.innerHTML = `🎁 IT'S A REAL SANTA BINGO!<br>${esc(c.name)}, go pick a gift!<small>${esc(lines)}${c.wrong ? ` — even with ${c.wrong} wrong space${c.wrong > 1 ? 's' : ''} 👀` : ''}</small>`;
+    const gw = c.gift || { head: `${c.name}, go pick a gift!`, rule: '' };
+    v.innerHTML = `${gw.kind === 'none' ? '🏆' : '🎁'} IT'S A REAL SANTA BINGO!<br>${esc(gw.head)}<small>${gw.rule ? esc(gw.rule) + '<br>' : ''}${esc(lines)}${c.wrong ? ` — even with ${c.wrong} wrong space${c.wrong > 1 ? 's' : ''} 👀` : ''}</small>`;
   } else {
     v.className = 'verdict bad';
     v.innerHTML = state.kids
@@ -883,7 +914,7 @@ async function runVerify(c, queued) {
   $('continueBtn').style.display = 'inline-block';
   if (!c.revealed) {
     if (c.verdict === 'false') { Sound.sad(); Voice.say(state.kids ? `Not yet! Good try, ${c.name}! Keep listening!` : c.wrong ? `False Santa Bingo! No gift for you, ${c.name}!` : `Not a bingo yet. Nice try, ${c.name}!`); }
-    else { Sound.fanfare(); confetti(); Voice.say(c.verdict === 'blackout' ? `Blackout! ${c.name}, pick your last gift!` : `Ho ho ho! It's a real Santa Bingo! ${c.name}, go pick a gift!`); }
+    else { Sound.fanfare(); confetti(); const say = c.gift ? c.gift.say : `${c.name}, go pick a gift!`; Voice.say(c.verdict === 'blackout' ? `Blackout! ${say}` : `Ho ho ho! It's a real Santa Bingo! ${say}`); }
     api('/api/host/revealed', { code: CODE, claimId: c.claimId }).catch(() => {});
   }
 }
@@ -1162,6 +1193,19 @@ function showGameSettings() {
   document.querySelectorAll('#themes button').forEach(b => b.classList.toggle('on', b.dataset.th === st.theme));
   $('laughVol').value = Sound.laughVol;
   showRoastSettings();
+  showGiftSettings();
+}
+function showGiftSettings() {
+  const st = state && state.settings; if (!st) return;
+  $('giftsOnChk').checked = st.giftsOn;
+  $('giftOpts').style.opacity = st.giftsOn ? '' : '.4'; $('giftOpts').style.pointerEvents = st.giftsOn ? '' : 'none';
+  document.querySelectorAll('#giftRule input').forEach(i => { i.checked = i.value === st.giftRule; });
+  if (document.activeElement !== $('pileSize')) $('pileSize').value = st.pileSize || '';
+  $('stealFreeze').value = String(st.stealFreeze);
+  $('noStealBackChk').checked = st.noStealBack;
+  $('blackoutStealChk').checked = st.blackoutSteal;
+  $('stealOpts').style.display = st.giftRule === 'newOnly' ? 'none' : '';
+  $('blackoutRow').style.display = st.stealFreeze ? '' : 'none';
 }
 async function saveSetting(obj, msg) {
   try { await api('/api/host/settings', { code: CODE, settings: obj }); if (msg) toast(msg); }
@@ -1175,6 +1219,14 @@ $('reviewSecs').onchange = () => saveSetting({ reviewSecs: +$('reviewSecs').valu
 $('themes').addEventListener('click', e => { const b = e.target.closest('button[data-th]'); if (b) saveSetting({ theme: b.dataset.th }); });
 $('laughVol').oninput = () => { Sound.laughVol = +$('laughVol').value; localStorage.setItem('santaBingoLaughVol', String(Sound.laughVol)); };
 $('laughTest').onclick = () => Sound.elfLaugh();
+
+// ---------- 🎁 gift exchange ----------
+$('giftsOnChk').onchange = () => saveSetting({ giftsOn: $('giftsOnChk').checked }, $('giftsOnChk').checked ? '🎁 Gift exchange on' : '🏆 Gift exchange off: winners get bragging rights');
+$('giftRule').addEventListener('change', e => saveSetting({ giftRule: e.target.value }, { choice: '🎁 Winners pick a new gift or steal', newOnly: '🆕 New gifts only, no stealing', stealOnly: '🦹 Steals only', pileFirst: '📦 New gifts until the pile runs out, then steals' }[e.target.value]));
+$('pileSize').onchange = () => saveSetting({ pileSize: +$('pileSize').value || 0 }, +$('pileSize').value ? `🎄 ${+$('pileSize').value} gifts under the tree` : 'Not counting gifts');
+$('stealFreeze').onchange = () => saveSetting({ stealFreeze: +$('stealFreeze').value }, +$('stealFreeze').value ? `🔒 A gift is safe after ${$('stealFreeze').selectedOptions[0].text}` : 'Everything is on limits!');
+$('noStealBackChk').onchange = () => saveSetting({ noStealBack: $('noStealBackChk').checked });
+$('blackoutStealChk').onchange = () => saveSetting({ blackoutSteal: $('blackoutStealChk').checked });
 
 // ---------- 🤦 insults ----------
 let roastsLoaded = false;
@@ -1217,10 +1269,10 @@ $('ageYes').onclick = () => {
   const age = ageFrom(+$('ageM').value, +$('ageD').value, +$('ageY').value);
   if (age === null) return void ($('ageErr').textContent = 'That birthday doesn’t look right. Try MM / DD / YYYY.');
   if (age < 18) { $('ageErr').textContent = 'Sorry, adult roast mode is only for grown-ups (18+). Classic roasts stay on.'; return; }
-  if (!$('ageOk').checked) return void ($('ageErr').textContent = 'Tick the box to say everyone is okay with adult language.');
+  if (!$('ageOk').checked) return void ($('ageErr').textContent = 'Tick the box to say everyone playing is okay with it.');
   localStorage.setItem(ADULT_KEY, String(Date.now()));
   $('ageOverlay').classList.remove('show');
-  saveSetting({ roastMode: 'adult' }, state.kids ? '🔥 Adult roasts are saved, but Kids mode is on, so it stays kid-friendly until you switch Kids mode off' : '🔥 Adult roast mode is ON. God help them.');
+  saveSetting({ roastMode: 'adult' }, state.kids ? '🔥 Adult roasts are saved, but Kids mode is on, so it stays kid-friendly until you switch Kids mode off' : '🔥 The heat is turnt up.');
 };
 ['ageM', 'ageD'].forEach((i, k) => $(i).addEventListener('input', () => { if ($(i).value.length >= 2) $(k ? 'ageY' : 'ageD').focus(); }));
 

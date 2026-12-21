@@ -430,7 +430,7 @@ function render(s) {
   if (s.kicked) { localStorage.removeItem(KEY); location.reload(); return; }
   state = s;
   const me = s.me;
-  $('gifts').textContent = `🎁 ${me.gifts}`;
+  $('gifts').textContent = `${s.giftsOn === false ? '🏆' : '🎁'} ${me.gifts}`;
   $('meName').textContent = me.name;
   const faceKey = `${me.photoV}|${me.doodles.join(',')}`;
   if ($('meFaceImg').dataset.k !== faceKey) { $('meFaceImg').dataset.k = faceKey; $('meFaceImg').innerHTML = faceHTML(me, { size: '34px', doodles: [] }); } // your own phone never shows the elf's doodles
@@ -668,12 +668,14 @@ function showResult(c) {
   } else if (c.verdict === 'blackout') {
     $('resEmoji').textContent = '⭐🎁⭐';
     $('resTitle').textContent = 'BLACKOUT!';
-    $('resText').textContent = 'Go pick your gift! Your board is full, so this is your last gift exchange.';
+    $('resText').textContent = c.gift && c.gift.kind === 'none' ? 'Full board! You win! 🏆' : `${c.gift ? c.gift.head.replace(/^[^,!]*,\s*/, '').replace(/^./, m => m.toUpperCase()) : 'Go pick your gift!'} ${c.gift && c.gift.rule ? c.gift.rule + ' ' : ''}Your board is full, so this is your last gift exchange.`;
     confetti();
   } else if (c.verdict === 'bingo') {
-    $('resEmoji').textContent = '🎁';
+    const none = c.gift && c.gift.kind === 'none';
+    const what = none ? 'You win! 🏆' : c.gift ? `${c.gift.head.replace(/^[^,!]*,\s*/, '').replace(/^./, m => m.toUpperCase())}${c.gift.rule ? ' ' + c.gift.rule : ''}` : 'Go pick a gift!';
+    $('resEmoji').textContent = none ? '🏆' : '🎁';
     $('resTitle').textContent = 'Real SANTA BINGO!';
-    $('resText').textContent = c.wrong ? `Go pick a gift! (But everyone saw your ${c.wrong} wrong space${c.wrong > 1 ? 's' : ''} 👀)` : 'Go pick a gift! Keep playing for more!';
+    $('resText').textContent = c.wrong ? `${what} (But everyone saw your ${c.wrong} wrong space${c.wrong > 1 ? 's' : ''} 👀)` : `${what} Keep playing for more!`;
     confetti();
   } else {
     $('resEmoji').textContent = c.wrong ? '🤡' : '🙈';

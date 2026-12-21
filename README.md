@@ -94,7 +94,12 @@ guests join by scanning a QR code with their phones.
   - **🔊 Caller:** voice on/off, which voice, test.
   - **🧝 Elf:** sugar-rush elf auto on/off, how many uncalled taps, how long he lasts; whether the elf on the shelf
     costs a penalty or is always a silly dare; elf giggle volume.
-  - **🤦 Insults:** 😏 Classic roasts or 🔥 Adult roast (18+, asks for a birthday first; Kids mode always keeps it
+  - **🎁 Gifts:** gift exchange on/off (off = a 🏆 Scoreboard, winners get bragging rights). What a real SANTA BINGO
+    gets: a new gift or a steal, new gifts only, steals only, or new gifts until the pile runs out, then steals.
+    How many gifts are under the tree (shows "gifts left" on the main screen). Steal rules: everything is on limits
+    or a gift is safe after 1–3 steals, no stealing right back, a blackout can steal anything. The main screen, the
+    caller and the winner's phone all say exactly what they get.
+  - **🤦 Insults:** 😏 Classic roasts or 🔥 Adult roast (18+, the heat is turnt up; asks for a birthday first; Kids mode always keeps it
     kid-friendly). Type your own insults (one per line, `{name}` = their name); yours are used first, or tick
     **Only use my insults**.
   - **🎮 Game:** how long Review calls stays open.

@@ -315,10 +315,32 @@ function checkClaim(game, player) {
     wrong,
     verdict,
     ...pickRoasts(game, player, wrong),
+    gift: (verdict === 'bingo' || verdict === 'blackout') ? giftWords(game, player, verdict) : null,
     yelled: null, // the host decides if they really yelled it out loud
     revealed: false,
     applied: false,
   };
+}
+// 🎁 what a winner gets, in words for the TV, the phone and the caller (⚙️ Settings → 🎁 Gifts)
+function giftWords(g, player, verdict) {
+  const st = settingsOf(g), name = player.name, black = verdict === 'blackout';
+  if (!st.giftsOn) return { kind: 'none', head: black ? `${name} wins with a full board!` : `${name} wins!`, rule: '🏆 Bragging rights!', say: `${name} wins!` };
+  // count real bingos already waiting in line ahead of this one, so two at once don't both get "the last new gift"
+  const ahead = g.claims.filter(c => c.verdict === 'bingo' || c.verdict === 'blackout').length;
+  const left = st.pileSize ? Math.max(0, st.pileSize - (g.giftsOut || 0) - ahead) : null;
+  let kind = { newOnly: 'new', stealOnly: 'steal', choice: 'choice', pileFirst: 'pileFirst' }[st.giftRule] || 'choice';
+  if (kind === 'pileFirst') kind = left === null || left > 0 ? 'new' : 'steal';
+  if (left === 0 && kind !== 'steal') kind = 'steal'; // nothing left under the tree
+  const rules = [];
+  if (kind !== 'new') {
+    if (black && st.blackoutSteal && st.stealFreeze) rules.push('Blackout: you can steal ANY gift, even safe ones!');
+    else rules.push(st.stealFreeze ? `A gift is safe after it’s been stolen ${st.stealFreeze} time${st.stealFreeze > 1 ? 's' : ''}.` : 'Every gift is fair game!');
+    if (st.noStealBack) rules.push('No stealing right back.');
+  }
+  if (left !== null && kind !== 'steal') rules.push(left - 1 ? `${left - 1} gift${left - 1 === 1 ? '' : 's'} left in the pile after yours.` : 'That’s the last new gift in the pile!');
+  const head = { new: `${name}, pick a new gift from the pile!`, steal: left === 0 && st.giftRule !== 'stealOnly' ? `The pile is empty! ${name}, steal a gift!` : `${name}, steal a gift from someone!`, choice: `${name}, pick a new gift or steal one!` }[kind];
+  const say = { new: `${name}, pick a new gift from the pile!`, steal: `${name}, steal a gift from someone!`, choice: `${name}, pick a new gift, or steal one!` }[kind];
+  return { kind, head, rule: rules.join(' '), say };
 }
 // 🔥 adult roast mode (18+, switched on in ⚙️ Settings after an age check). Brutal, but about the bingo, not who people are.
 const ADULT_ROASTS = [
@@ -484,6 +506,12 @@ const DEFAULT_SETTINGS = {
   elfPenalties: true,   // putting the elf on the shelf costs a random penalty (off = always a silly dare)
   roastMode: 'classic', // 'classic' or 'adult' (🔥 18+, after an age check on the main screen)
   ownOnly: false,       // only use the game master's own insults
+  giftsOn: true,        // a real SANTA BINGO wins a gift (off = just bragging rights 🏆)
+  giftRule: 'choice',   // 'choice' new or steal · 'newOnly' · 'stealOnly' · 'pileFirst' new until the pile is empty, then steals
+  pileSize: 0,          // how many gifts are under the tree (0 = don't count)
+  stealFreeze: 0,       // a gift is safe after this many steals (0 = everything is on limits)
+  noStealBack: false,   // can't steal right back the gift that was just stolen from you
+  blackoutSteal: true,  // a blackout can steal any gift, even safe ones
 };
 // the sugar-rush elf goes wild on one board: marks and un-marks spaces at random speeds
 function startSugar(g, p, auto) {
@@ -536,6 +564,10 @@ function cleanSettings(input, old) {
   if (typeof input.elfPenalties === 'boolean') s.elfPenalties = input.elfPenalties;
   if (['classic', 'adult'].includes(input.roastMode)) s.roastMode = input.roastMode;
   if (typeof input.ownOnly === 'boolean') s.ownOnly = input.ownOnly;
+  for (const k of ['giftsOn', 'noStealBack', 'blackoutSteal']) if (typeof input[k] === 'boolean') s[k] = input[k];
+  if (['choice', 'newOnly', 'stealOnly', 'pileFirst'].includes(input.giftRule)) s.giftRule = input.giftRule;
+  if (input.pileSize != null && !isNaN(input.pileSize)) s.pileSize = num(input.pileSize, 0, 300);
+  if (input.stealFreeze != null && !isNaN(input.stealFreeze)) s.stealFreeze = num(input.stealFreeze, 0, 5);
   return s;
 }
 const SUGAR_MS = () => (Number(process.env.BERSERK_MS) || 0); // tests can shorten it
@@ -611,6 +643,7 @@ function applyClaim(game, claim) {
   }
   if (claim.verdict === 'false') { if (claim.wrong && !game.kids) p.falseClaims = (p.falseClaims || 0) + 1; return; } // 🤡 only for marking numbers that were never called
   p.gifts = (p.gifts || 0) + 1;
+  game.giftsOut = (game.giftsOut || 0) + 1;
   p.usedLines.push(...claim.newLines);
   if (claim.verdict === 'blackout') p.blackout = true;
 }
@@ -633,6 +666,7 @@ function hostView(g) {
     claim: g.claims[0] || null,
     review: g.review || null,
     tally: g.tally || {},
+    giftsOut: g.giftsOut || 0,
     reviewsLeft: g.reviewsLeft ?? 2,
     queued: Math.max(0, g.claims.length - 1),
     lines: patternOf(g).shapes.map(l => l.cells),
@@ -652,7 +686,7 @@ function playerView(g, pid) {
     role: 'player',
     code: g.code, name: g.name, round: g.round,
     current: g.current, drawnCount: g.drawn.length, drawn: g.drawn,
-    kids: !!g.kids, oneGift: !!g.oneGift, readyToWin: readyToWin(g, p), theme: settingsOf(g).theme, reviewSecs: settingsOf(g).reviewSecs,
+    kids: !!g.kids, oneGift: !!g.oneGift, readyToWin: readyToWin(g, p), theme: settingsOf(g).theme, reviewSecs: settingsOf(g).reviewSecs, giftsOn: settingsOf(g).giftsOn,
     giftWait: !!(g.oneGift && p.gifts > 0 && waitingForGift(g).length),
     master: g.master === pid ? {
       players: Object.values(g.players).map(x => ({ id: x.id, name: x.name, paper: x.paper || 0, busy: !!(x.pendingClaim || x.blackout) })).sort((a, b) => (a.paper - b.paper) || a.name.localeCompare(b.name)),
@@ -662,7 +696,7 @@ function playerView(g, pid) {
     me: { id: p.id, name: p.name, card: p.card, marks: p.marks, gifts: p.gifts || 0, blackout: !!p.blackout, pendingClaim: !!p.pendingClaim, falseClaims: p.falseClaims || 0, reviewsLeft: p.reviewsLeft ?? 1, notice: p.notice || null, frozenLeft: Math.max(0, (p.frozenUntil || 0) - Date.now()), photoV: p.photoV || 0, doodles: p.doodles || [] },
     claim: c ? {
       claimId: c.claimId, name: c.name, isMe: c.playerId === pid, revealed: c.revealed, yelled: c.yelled,
-      verdict: c.revealed ? c.verdict : null, roast: c.revealed && c.wrong ? c.roast : null, wrong: c.revealed ? c.wrong : null,
+      verdict: c.revealed ? c.verdict : null, roast: c.revealed && c.wrong ? c.roast : null, wrong: c.revealed ? c.wrong : null, gift: c.revealed ? c.gift : null,
     } : null,
     queued: Math.max(0, g.claims.length - 1),
     review: g.review || null,
@@ -1221,6 +1255,7 @@ const routes = {
     const { code, keepGifts, pattern } = await readBody(req);
     const g = G(code);
     if (!g) return json(res, 404, {});
+    if (!keepGifts) g.giftsOut = 0; // fresh gift exchange: the pile is full again
     g.drawn = []; g.current = null; g.claims = []; g.review = null; g.pattern = PATTERNS[pattern] ? pattern : 'line'; g.round = (g.round || 1) + 1; g.reviewsLeft = 2;
     tally(g, 'rounds');
     for (const p of Object.values(g.players)) {
