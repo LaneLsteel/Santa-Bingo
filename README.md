@@ -103,7 +103,13 @@ guests join by scanning a QR code with their phones.
     kid-friendly). Type your own insults (one per line, `{name}` = their name); yours are used first, or tick
     **Only use my insults**.
   - **🎮 Game:** how long Review calls stays open.
-  - **🎨 Colors:** Classic, 🌙 Night, ☀️ Light or 🪩 Neon Rave (changes colors on the TV and every phone).
+  - **🎨 Look:** the **season** and the colors. 🗓️ Automatic (default) dresses the game up for whatever holiday is
+    coming, by today's date (Central time): 🎅 SANTA Bingo (day after Thanksgiving – Jan 6), 🎃 SPOOK Bingo (October),
+    🥧 FEAST Bingo (Nov 1 – Thanksgiving), 💝 HEART Bingo (Feb 1–14), 🌈 LUCKY Bingo (Mar 1–17), 🐣 BUNNY Bingo
+    (2 weeks before Easter), 🇺🇸 STARS Bingo (Jun 27 – Jul 7) and 🎉 PARTY Bingo the rest of the year. Or pick one.
+    The season changes the board letters, the naughty helper (elf, goblin, turkey, cupid, leprechaun, bunny,
+    raccoon, gremlin), the emoji, the falling bits, the Classic colors, the radio stations, the music box and the
+    printed boards. Every screen switches by itself. Colors: Classic (season colors), 🌙 Night, ☀️ Light, 🪩 Neon Rave.
   The Naughty Elf and Kids mode switches and the speed buttons stay on the main screen.
 - **📊 Secret stats:** in ⚙️ Settings, tap the ⚙️ next to the word Settings 5 times. You see this game's numbers right
   away; type your STATS_KEY (the one set in Render) once to unlock the whole site: visitors, games played, bingos,

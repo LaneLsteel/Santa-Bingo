@@ -10,6 +10,11 @@ const QRCode = require('qrcode');
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_PLAYERS = 150; // per game
 const LETTERS = 'SANTA';
+const SEASON_DATA = require('./public/seasons.js');
+// the game's season: picked in ⚙️ Settings, or 'auto' = whatever holiday is coming (family's time zone)
+const seasonOf = g => SEASON_DATA.resolve(settingsOf(g).season, process.env.STATS_TZ || 'America/Chicago');
+// "S column" → "G column" etc. for the game's season
+const lineName = (g, name, cells) => /^[A-Z] column$/.test(name) ? `${SEASON_DATA.SEASONS[seasonOf(g)].word[cells[0] % 5]} column` : name;
 const PUBLIC = path.join(__dirname, 'public');
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'games-data.json');
 
@@ -311,7 +316,7 @@ function checkClaim(game, player) {
     sequence,
     validLines,
     newLines,
-    newLineNames: newLines.map(i => SHAPES[i].name),
+    newLineNames: newLines.map(i => lineName(game, SHAPES[i].name, SHAPES[i].cells)),
     wrong,
     verdict,
     ...pickRoasts(game, player, wrong),
@@ -512,6 +517,7 @@ const DEFAULT_SETTINGS = {
   stealFreeze: 0,       // a gift is safe after this many steals (0 = everything is on limits)
   noStealBack: false,   // can't steal right back the gift that was just stolen from you
   blackoutSteal: true,  // a blackout can steal any gift, even safe ones
+  season: 'auto',       // 'auto' (by today's date) or christmas / halloween / thanksgiving / valentine / stpatrick / easter / july4 / party
 };
 // the sugar-rush elf goes wild on one board: marks and un-marks spaces at random speeds
 function startSugar(g, p, auto) {
@@ -567,6 +573,7 @@ function cleanSettings(input, old) {
   for (const k of ['giftsOn', 'noStealBack', 'blackoutSteal']) if (typeof input[k] === 'boolean') s[k] = input[k];
   if (['choice', 'newOnly', 'stealOnly', 'pileFirst'].includes(input.giftRule)) s.giftRule = input.giftRule;
   if (input.pileSize != null && !isNaN(input.pileSize)) s.pileSize = num(input.pileSize, 0, 300);
+  if (input.season === 'auto' || SEASON_DATA.SEASONS[input.season]) s.season = input.season;
   if (input.stealFreeze != null && !isNaN(input.stealFreeze)) s.stealFreeze = num(input.stealFreeze, 0, 5);
   return s;
 }
@@ -666,6 +673,7 @@ function hostView(g) {
     claim: g.claims[0] || null,
     review: g.review || null,
     tally: g.tally || {},
+    season: seasonOf(g),
     giftsOut: g.giftsOut || 0,
     reviewsLeft: g.reviewsLeft ?? 2,
     queued: Math.max(0, g.claims.length - 1),
@@ -686,7 +694,7 @@ function playerView(g, pid) {
     role: 'player',
     code: g.code, name: g.name, round: g.round,
     current: g.current, drawnCount: g.drawn.length, drawn: g.drawn,
-    kids: !!g.kids, oneGift: !!g.oneGift, readyToWin: readyToWin(g, p), theme: settingsOf(g).theme, reviewSecs: settingsOf(g).reviewSecs, giftsOn: settingsOf(g).giftsOn,
+    kids: !!g.kids, oneGift: !!g.oneGift, readyToWin: readyToWin(g, p), theme: settingsOf(g).theme, reviewSecs: settingsOf(g).reviewSecs, giftsOn: settingsOf(g).giftsOn, season: seasonOf(g),
     giftWait: !!(g.oneGift && p.gifts > 0 && waitingForGift(g).length),
     master: g.master === pid ? {
       players: Object.values(g.players).map(x => ({ id: x.id, name: x.name, paper: x.paper || 0, busy: !!(x.pendingClaim || x.blackout) })).sort((a, b) => (a.paper - b.paper) || a.name.localeCompare(b.name)),
@@ -1153,7 +1161,7 @@ const routes = {
     const only = url.searchParams.get('n');
     const boards = Object.values(g.players).filter(p => p.paper && (!only || String(p.paper) === only)).sort((a, b) => a.paper - b.paper)
       .map(p => ({ number: p.paper, name: p.name, card: p.card }));
-    json(res, 200, { name: g.name, code: g.code, boards });
+    json(res, 200, { name: g.name, code: g.code, boards, season: seasonOf(g) });
   },
   // someone with a paper board yelled SANTA BINGO: check it using every number that has been called
   'POST /api/host/paperclaim': async (req, res) => {

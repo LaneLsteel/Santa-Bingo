@@ -1,6 +1,73 @@
 // Shared helpers for every Santa Bingo screen
-const LETTERS = 'SANTA';
+let LETTERS = 'SANTA'; // changes with the season (SPOOK, BUNNY, LUCKY…)
 const colOf = n => Math.floor((n - 1) / 15);
+// ---------- 🗓️ seasons: swap Santa / elf / Christmas words, letters, emoji and colors on every screen ----------
+const Season = {
+  key: 'christmas',
+  get cur() { return SEASON_DATA.SEASONS[this.key]; },
+  rules: [],
+  build() {
+    const c = this.cur, W = c.word, Word = W[0] + W.slice(1).toLowerCase(), cap = x => x[0].toUpperCase() + x.slice(1);
+    const r = [];
+    if (this.key !== 'christmas') {
+      r.push([/Merry Christmas/g, c.greet], [/MERRY CHRISTMAS/g, c.greet.toUpperCase()], [/Christmas tree/g, c.tree],
+        [/\bChristmas\b/g, c.holiday], [/\bCHRISTMAS\b/g, c.holiday.toUpperCase()], [/\bchristmas\b/g, c.holiday.toLowerCase()],
+        [/\bHo ho ho\b/g, c.hoho], [/\bHO HO HO\b/g, c.hoho.toUpperCase()], [/\bho ho ho\b/g, c.hoho.toLowerCase()],
+[/the North Pole/g, c.place], [/North Pole/g, c.place.replace(/^the /, '')], [/Mrs\. Claus/g, 'Grandma'], [/\breindeer\b/g, 'squirrel'], [/Abominable Snowman/g, 'Bigfoot'],
+        [/\bcandy canes\b/g, c.candy + 's'], [/\bcandy cane\b/g, c.candy], [/\beggnog\b/g, c.drink], [/\bEggnog\b/g, c.drink[0].toUpperCase() + c.drink.slice(1)],
+        [/\bSANTA\b/g, W], [/\bSanta\b/g, Word], [/\bSANTABINGO\b/g, 'SANTABINGO'],
+        [/\belves\b/g, c.mascots], [/\bElves\b/g, cap(c.mascots)], [/\bELVES\b/g, c.mascots.toUpperCase()],
+        [/\belf\b/g, c.mascot], [/\bElf\b/g, cap(c.mascot)], [/\bELF\b/g, c.mascot.toUpperCase()],
+        [/🎅/g, c.host], [/🧝(\u200d[♀♂]\ufe0f?)?/g, c.mascotEmoji], [/🎄/g, c.decor], [/❄\ufe0f?/g, c.flakes[0]],
+        // ball labels: S12 → G12 (only when the letter really is that number's SANTA column)
+        [/\b([SANT])(\d{1,2})\b/g, (m, l, n) => { n = +n; return n >= 1 && n <= 75 && 'SANTA'[colOf(n)] === l ? LETTERS[colOf(n)] + n : m; }]);
+    }
+    this.rules = r;
+  },
+  fix(t) {
+    if (!t || !this.rules.length || typeof t !== 'string') return t;
+    for (const [re, to] of this.rules) t = t.replace(re, to);
+    return t;
+  },
+  fixNode(root) {
+    if (!this.rules.length || !root) return;
+    const skip = el => el && el.closest && el.closest('script,style,textarea,[data-raw]');
+    if (root.nodeType === 3) { if (!skip(root.parentElement)) { const v = this.fix(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; } return; }
+    if (root.nodeType !== 1 || skip(root)) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) { if (skip(n.parentElement)) continue; const v = this.fix(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+    const els = [root, ...root.querySelectorAll('[title],[placeholder],[aria-label]')];
+    for (const el of els) for (const at of ['title', 'placeholder', 'aria-label']) { const v = el.getAttribute && el.getAttribute(at); if (v) { const f = this.fix(v); if (f !== v) el.setAttribute(at, f); } }
+  },
+  observer: null,
+  set(key) {
+    key = SEASON_DATA.SEASONS[key] ? key : SEASON_DATA.today();
+    const changed = key !== this.key || !this.rules.length && key !== 'christmas';
+    this.key = key; LETTERS = this.cur.word; this.build();
+    if (typeof document === 'undefined' || !document.body) return changed;
+    document.body.dataset.season = key;
+    document.querySelectorAll('.santa-letters').forEach(el => { el.innerHTML = [...LETTERS].map(l => `<span>${l}</span>`).join(''); });
+    if (!this.title) this.title = document.title;
+    document.title = this.fix(this.title);
+    if (key !== 'christmas') {
+      this.fixNode(document.body);
+      if (!this.observer) {
+        this.observer = new MutationObserver(list => {
+          if (!this.rules.length) return;
+          for (const m of list) {
+            if (m.type === 'characterData') this.fixNode(m.target);
+            else if (m.type === 'attributes') this.fixNode(m.target.nodeType === 1 ? m.target : null);
+            else m.addedNodes.forEach(n => this.fixNode(n));
+          }
+        });
+        this.observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder', 'aria-label'] });
+      }
+    }
+    if (changed && typeof Season.onChange === 'function') Season.onChange(key);
+    return changed;
+  },
+};
+
 const labelOf = n => `${LETTERS[colOf(n)]}${n}`;
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
@@ -135,6 +202,7 @@ const Voice = {
   queue: Promise.resolve(),
   get busy() { return this.pending > 0; },
   say(text, rate = 1) {
+    text = Season.fix(text);
     if (!this.on || !('speechSynthesis' in window)) return Promise.resolve();
     this.pending++;
     const run = this.queue.then(() => this._speak(text, rate));
@@ -309,4 +377,17 @@ async function shrinkPhoto(file) {
     c.getContext('2d').drawImage(src, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 200, 200);
     return c.toDataURL('image/jpeg', 0.8);
   } finally { cleanup(); }
+}
+
+// start in the season this screen saw last (or today's); a game's own season arrives with its first update
+const SEASON_LS = 'santaBingoSeason';
+try { Season.set(localStorage.getItem(SEASON_LS) || 'auto'); } catch { Season.set('auto'); }
+// a game says which season it is: switch to it (reloading once, so every board is drawn with the right letters)
+function followSeason(key) {
+  if (!key || key === Season.key) { try { localStorage.setItem(SEASON_LS, Season.key); sessionStorage.removeItem('santaBingoSeasonReload'); } catch {} return false; }
+  try { localStorage.setItem(SEASON_LS, key); } catch {}
+  if (sessionStorage.getItem('santaBingoSeasonReload') === key) { Season.set(key); return false; } // never loop
+  sessionStorage.setItem('santaBingoSeasonReload', key);
+  location.reload();
+  return true;
 }

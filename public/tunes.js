@@ -5,7 +5,19 @@
 //    don't let other websites play their music, so it opens in its own browser tab and plays from there.
 //  • The built-in music-box carols, or Off.
 const Tunes = {
-  STATIONS: [
+  // the rest of the year (not Christmas): family-friendly 181.FM stations (all checked to play)
+  YEAR_ROUND: [
+    { id: 'themix', name: 'The Mix (181.FM)', note: 'Pop hits from the 80s to now', url: 'https://listen.181fm.com/181-themix_128k.mp3' },
+    { id: 'party', name: 'Party (181.FM)', note: 'Upbeat party songs', url: 'https://listen.181fm.com/181-party_128k.mp3' },
+    { id: 'goodtime', name: 'Good Time Oldies (181.FM)', note: '50s and 60s feel-good oldies', url: 'https://listen.181fm.com/181-goodtime_128k.mp3' },
+    { id: 'awesome80s', name: 'Awesome 80s (181.FM)', note: 'Totally 80s', url: 'https://listen.181fm.com/181-awesome80s_128k.mp3' },
+    { id: 'kickincountry', name: 'Kickin’ Country (181.FM)', note: 'Today’s country', url: 'https://listen.181fm.com/181-kickincountry_128k.mp3' },
+    { id: 'frontporch', name: 'Front Porch (181.FM)', note: 'Bluegrass and folk', url: 'https://listen.181fm.com/181-frontporch_128k.mp3' },
+    { id: 'soul', name: 'Soul (181.FM)', note: 'Classic soul and Motown', url: 'https://listen.181fm.com/181-soul_128k.mp3' },
+    { id: 'classical', name: 'Classical (181.FM)', note: 'Calm classical music', url: 'https://listen.181fm.com/181-classical_128k.mp3' },
+  ],
+  get STATIONS() { return typeof Season !== 'undefined' && Season.key !== 'christmas' ? this.YEAR_ROUND : this.CHRISTMAS; },
+  CHRISTMAS: [
     { id: 'classics', name: 'Christmas Classics (181.FM)', note: 'Bing, Nat King Cole, Sinatra… the classics', url: 'https://listen.181fm.com/181-xtraditional_128k.mp3' },
     { id: 'kids', name: 'Christmas Kids (181.FM)', note: 'Rudolph, Frosty, Jingle Bells and kids’ favorites', url: 'https://listen.181fm.com/181-xkids_128k.mp3' },
     { id: 'oldies', name: 'Christmas Oldies (181.FM)', note: 'Rockin’ Around the Christmas Tree, Jingle Bell Rock…', url: 'https://listen.181fm.com/181-xoldies_128k.mp3' },
@@ -38,6 +50,7 @@ const Tunes = {
   },
   streamUrl() {
     if (this.station === 'custom') return this.custom;
+    if (!this.STATIONS.some(s => s.id === this.station)) this.station = this.STATIONS[0].id; // a Christmas station in July (or the other way round)
     return (this.STATIONS.find(s => s.id === this.station) || this.STATIONS[0]).url;
   },
   // which service a pasted link belongs to
@@ -110,7 +123,7 @@ const Tunes = {
     if (!this.started) return 'Click anywhere on the main screen to start the music.';
     if (this.src === 'builtin') return Music.songName ? `Now playing: ${Music.songName} 🎶` : 'Starting…';
     if (this.src === 'link') return this.link ? `Your ${this.service(this.link)} music plays in its own tab. Not hearing it? Click that tab and press play, then come back here.` : 'Paste a link from your music app above, then press Open.';
-    const st = this.station === 'custom' ? { name: 'your radio stream' } : this.STATIONS.find(s => s.id === this.station);
+    const st = this.station === 'custom' ? { name: 'your radio stream' } : this.STATIONS.find(s => s.id === this.station) || this.STATIONS[0];
     if (this.audio && !this.audio.paused && this.audio.currentTime > 0) return `📻 Playing ${st.name} 🎶`;
     return `📻 Tuning in to ${st.name}…`;
   },

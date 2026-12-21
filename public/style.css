@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@600;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Creepster&family=Nunito:wght@600;800;900&display=swap');
 
 :root {
   --red: #c8102e;
@@ -179,3 +179,41 @@ body[data-theme="rave"] .btn.gold { color: #07000f; box-shadow: 0 0 14px #39ff14
 body[data-theme="rave"] .btn.ghost { box-shadow: 0 0 8px rgba(176,38,255,.6); }
 body[data-theme="rave"] .snow i { color: #00f0ff; text-shadow: 0 0 8px #ff00e6; }
 body[data-theme="light"] #patSel, body[data-theme="light"] select { color: #1d1d1d; background: rgba(0,0,0,.06); }
+
+/* ================= seasons (⚙️ Settings → 🎨 Look). With the Classic theme the colors follow the season. ================= */
+body[data-season]:not([data-season="christmas"]):not([data-theme="night"]):not([data-theme="light"]):not([data-theme="rave"]) { background-attachment: fixed; }
+body[data-season="halloween"]:not([data-theme="night"]):not([data-theme="light"]):not([data-theme="rave"]) {
+  --green: #e8590c; --green-dark: #1a0f24; --red: #e8590c; --red-dark: #9c3a06; --gold: #ffb627;
+  --col0: #e8590c; --col1: #7b2cbf; --col2: #2b9348; --col3: #d00000; --col4: #f48c06; --title: 'Creepster', 'Georgia', serif;
+  background: radial-gradient(1200px 600px at 50% -10%, #4a1d6b 0%, transparent 60%), radial-gradient(800px 500px at 100% 100%, #7a2e00 0%, transparent 60%), linear-gradient(160deg, #1a0f24, #08040d 70%);
+}
+body[data-season="thanksgiving"]:not([data-theme="night"]):not([data-theme="light"]):not([data-theme="rave"]) {
+  --green: #9c6644; --green-dark: #2b1a10; --red: #bc4b29; --red-dark: #7f2e14; --gold: #f2b134;
+  --col0: #bc4b29; --col1: #7f8c2a; --col2: #e09f3e; --col3: #9e2a2b; --col4: #6b4226;
+  background: radial-gradient(1200px 600px at 50% -10%, #8a4b1f 0%, transparent 60%), radial-gradient(800px 500px at 100% 100%, #5c1a0b 0%, transparent 60%), linear-gradient(160deg, #2b1a10, #140b05 70%);
+}
+body[data-season="valentine"]:not([data-theme="night"]):not([data-theme="light"]):not([data-theme="rave"]) {
+  --green: #d6336c; --green-dark: #3b0a1e; --red: #e5383b; --red-dark: #a4161a; --gold: #ffc2d1;
+  --col0: #e5383b; --col1: #ff4d8d; --col2: #c9184a; --col3: #9d4edd; --col4: #ff758f;
+  background: radial-gradient(1200px 600px at 50% -10%, #a4133c 0%, transparent 60%), radial-gradient(800px 500px at 100% 100%, #590d22 0%, transparent 60%), linear-gradient(160deg, #3b0a1e, #1a0410 70%);
+}
+body[data-season="stpatrick"]:not([data-theme="night"]):not([data-theme="light"]):not([data-theme="rave"]) {
+  --green: #2b9348; --green-dark: #08311a; --red: #2b9348; --red-dark: #155d27; --gold: #ffd60a;
+  --col0: #2b9348; --col1: #e9a400; --col2: #55a630; --col3: #f77f00; --col4: #007f5f;
+  background: radial-gradient(1200px 600px at 50% -10%, #2d6a4f 0%, transparent 60%), radial-gradient(800px 500px at 100% 100%, #7a5c00 0%, transparent 60%), linear-gradient(160deg, #08311a, #03170c 70%);
+}
+body[data-season="easter"]:not([data-theme="night"]):not([data-theme="light"]):not([data-theme="rave"]) {
+  --green: #7b61ff; --green-dark: #2a2350; --red: #ff6fa5; --red-dark: #c2185b; --gold: #ffe066;
+  --col0: #ff6fa5; --col1: #4cc9f0; --col2: #f9c74f; --col3: #7b61ff; --col4: #52b788;
+  background: radial-gradient(1200px 600px at 50% -10%, #6a4c93 0%, transparent 60%), radial-gradient(800px 500px at 100% 100%, #1b6f5a 0%, transparent 60%), linear-gradient(160deg, #2a2350, #141029 70%);
+}
+body[data-season="july4"]:not([data-theme="night"]):not([data-theme="light"]):not([data-theme="rave"]) {
+  --green: #1d4ed8; --green-dark: #0b1736; --red: #d62828; --red-dark: #8e0b20; --gold: #ffd166;
+  --col0: #d62828; --col1: #1d4ed8; --col2: #e9a400; --col3: #c1121f; --col4: #3a86ff;
+  background: radial-gradient(1200px 600px at 50% -10%, #1e3a8a 0%, transparent 60%), radial-gradient(800px 500px at 100% 100%, #7f1d1d 0%, transparent 60%), linear-gradient(160deg, #0b1736, #050b1c 70%);
+}
+body[data-season="party"]:not([data-theme="night"]):not([data-theme="light"]):not([data-theme="rave"]) {
+  --green: #7209b7; --green-dark: #1b1035; --red: #f72585; --red-dark: #a0145a; --gold: #ffd60a;
+  --col0: #f72585; --col1: #4cc9f0; --col2: #ffb703; --col3: #7209b7; --col4: #06d6a0;
+  background: radial-gradient(1200px 600px at 50% -10%, #3a0ca3 0%, transparent 60%), radial-gradient(800px 500px at 100% 100%, #7a0b4a 0%, transparent 60%), linear-gradient(160deg, #1b1035, #0b0618 70%);
+}

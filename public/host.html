@@ -9,7 +9,7 @@
   body { overflow: hidden; }
   .wrap { position: relative; z-index: 1; height: 100vh; display: grid; grid-template-rows: auto 1fr; gap: 1.2vh; padding: 1.5vh 1.5vw; }
   header { display: flex; align-items: center; gap: 18px; }
-  header h1 { font-family: var(--title); margin: 0; font-size: 5.2vh; line-height: 1; text-shadow: 0 4px 0 rgba(0,0,0,.3); }
+  header h1 { font-family: var(--title); margin: 0; font-size: 5.2vh; line-height: 1; white-space: nowrap; text-shadow: 0 4px 0 rgba(0,0,0,.3); }
   header .gname { font-size: 2.4vh; opacity: .85; font-weight: 800; }
   header .spacer { flex: 1; }
   header a.home { color: white; opacity: .6; font-weight: 800; text-decoration: none; font-size: 15px; }
@@ -108,7 +108,7 @@
   .noone { opacity: .7; padding: 10px; font-size: 2.2vh; }
 
   /* join overlay */
-  .overlay { position: fixed; inset: 0; z-index: 40; background: rgba(3,20,14,.86); display: none; align-items: center; justify-content: center; backdrop-filter: blur(6px); }
+  .overlay { position: fixed; inset: 0; z-index: 40; background: rgba(3,20,14,.86); background: color-mix(in srgb, var(--green-dark) 55%, rgba(0,0,0,.86)); display: none; align-items: center; justify-content: center; backdrop-filter: blur(6px); }
   .overlay.show { display: flex; }
   .joinbox { text-align: center; padding: 3vh 4vw; display: flex; gap: 4vw; align-items: center; }
   .joinbox > img { width: min(55vh, 40vw); height: min(55vh, 40vw); background: white; border-radius: 20px; padding: 12px; }
@@ -258,6 +258,10 @@
   .slists ol { margin: 0; padding-left: 1.4em; }
   .stable { width: 100%; border-collapse: collapse; font-size: 1.7vh; }
   .stable td, .stable th { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,.1); text-align: left; }
+  .seasons { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+  .seasons button { font: inherit; font-weight: 900; font-size: 1.9vh; border: 3px solid transparent; border-radius: 14px; padding: 10px; background: rgba(255,255,255,.1); color: inherit; cursor: pointer; text-align: left; line-height: 1.2; }
+  .seasons button small { display: block; font-weight: 700; opacity: .75; font-size: .8em; }
+  .seasons button.on { border-color: var(--gold); background: rgba(255,255,255,.2); }
   .mrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 1.4vh; font-weight: 800; font-size: 2vh; }
   .mrow select { font: inherit; font-size: 2vh; padding: 8px; border-radius: 10px; }
   .themes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 1.6vh; }
@@ -269,7 +273,7 @@
   .right > .scores { flex: 1 1 auto; }
   body.checking .right > .scores { flex: 0 1 30%; }
   #verify.docked { position: relative; inset: auto; z-index: 5; flex: 1 1 70%; min-height: 0; display: none; flex-direction: column; gap: 1vh;
-    background: rgba(3,20,14,.92); border: 3px solid var(--gold); border-radius: 20px; padding: 1.2vh 1vw; backdrop-filter: none; overflow: hidden; }
+    background: rgba(3,20,14,.92); background: color-mix(in srgb, var(--green-dark) 55%, rgba(0,0,0,.92)); border: 3px solid var(--gold); border-radius: 20px; padding: 1.2vh 1vw; backdrop-filter: none; overflow: hidden; }
   #verify.docked.show { display: flex; }
   #verify.docked h2 { font-size: 3.4vh; text-shadow: none; }
   #verify.docked h2 .face { --s: 3.4vh !important; }
@@ -326,7 +330,7 @@
   <header>
     <h1 id="logo"></h1>
     <div>
-      <div class="gname" id="gname"></div>
+      <div class="gname" id="gname" data-raw></div>
       <div class="patchip"><span id="patMini"></span> Win: <select id="patSel" title="How to win"></select><button class="btn green small" id="patApply" style="display:none">Apply</button></div>
       <a class="home" href="/">← all games</a>
     </div>
@@ -452,12 +456,12 @@
   <div class="panel voicebox setbox">
     <h2><span id="statsGear" title="⚙️">⚙️</span> Settings</h2>
     <div class="settabs" id="setTabs">
-      <button data-t="music" class="on">🎵 Music</button><button data-t="voice">🔊 Caller</button><button data-t="elf">🧝 Elf</button><button data-t="gifts">🎁 Gifts</button><button data-t="roast">🤦 Insults</button><button data-t="game">🎮 Game</button><button data-t="colors">🎨 Colors</button>
+      <button data-t="music" class="on">🎵 Music</button><button data-t="voice">🔊 Caller</button><button data-t="elf">🧝 Elf</button><button data-t="gifts">🎁 Gifts</button><button data-t="roast">🤦 Insults</button><button data-t="game">🎮 Game</button><button data-t="colors">🎨 Look</button>
     </div>
 
     <div class="setpage" data-p="music">
       <div class="msrc" id="msrc">
-        <label><input type="radio" name="msrc" value="radio"><span>📻 Christmas radio <small>Real Christmas songs from a Christmas radio station. Nothing shows on screen, and it gets quieter by itself while the caller talks.</small></span></label>
+        <label><input type="radio" name="msrc" value="radio"><span>📻 Radio <small>Real songs from an internet radio station picked for the season (Christmas stations at Christmas). Nothing shows on screen, and it gets quieter by itself while the caller talks.</small></span></label>
         <label><input type="radio" name="msrc" value="link"><span>🔗 My music app <small>Spotify, iHeartRadio, Pandora, Apple Music, Amazon Music, YouTube… paste a link. It opens in its own browser tab and plays from there (those apps don’t let other websites play their music).</small></span></label>
         <label><input type="radio" name="msrc" value="builtin"><span>🎼 Simple music-box carols <small>Built in, no internet needed.</small></span></label>
         <label><input type="radio" name="msrc" value="off"><span>🔇 Off <small>Playing music some other way (Alexa, a Bluetooth speaker…).</small></span></label>
@@ -529,8 +533,12 @@
     </div>
 
     <div class="setpage" data-p="colors">
+      <h3>🗓️ Season</h3>
+      <div class="seasons" id="seasonPick"></div>
+      <div class="vnote" id="seasonNote"></div>
+      <h3>🎨 Colors</h3>
       <div class="themes" id="themes">
-        <button data-th="classic"><i style="background:linear-gradient(135deg,#0b3d2e,#5a0716)"></i>🎄 Classic</button>
+        <button data-th="classic"><i style="background:linear-gradient(135deg,#0b3d2e,#5a0716)"></i>🎄 Classic (season colors)</button>
         <button data-th="night"><i style="background:linear-gradient(135deg,#0a1026,#2a1b5c)"></i>🌙 Night</button>
         <button data-th="light"><i style="background:linear-gradient(135deg,#fffaf0,#e3efe6)"></i>☀️ Light</button>
         <button data-th="rave"><i style="background:linear-gradient(135deg,#ff00e6,#00f0ff,#39ff14)"></i>🪩 Neon Rave</button>
@@ -612,6 +620,7 @@
   </div>
 </div>
 
+<script src="/seasons.js"></script>
 <script src="/common.js"></script>
 <script>document.addEventListener('DOMContentLoaded', () => { const v = document.getElementById('verify'), r = document.querySelector('.right'); if (v && r) r.appendChild(v); });</script>
 <script src="/music.js"></script>
@@ -679,6 +688,7 @@ function render(s) {
     document.body.innerHTML = '<h1 style="text-align:center;margin-top:30vh;padding:0 5vw">This game isn’t there anymore.<br><small style="font-size:.55em;opacity:.8">It was deleted, or the online server went to sleep and reset.</small><br><a href="/" style="color:gold">Start a new game</a></h1>';
     return;
   }
+  if (followSeason(s.season)) return;
   const prev = state; state = s;
   $('gname').textContent = s.name + (s.round > 1 ? ` · Round ${s.round}` : '');
   renderElf(s);
@@ -689,7 +699,7 @@ function render(s) {
   const showing = state.patterns.find(p => p.key === sel.value) || s.pattern;
   $('patMini').innerHTML = miniPattern(showing.cells);
   $('patApply').style.display = sel.value !== s.pattern.key ? 'inline-block' : 'none';
-  document.title = `${s.name} — Santa Bingo`;
+  document.title = `${s.name} — ${Season.fix("Santa")} Bingo`;
   $('count').textContent = `${s.drawn.length} / 75 drawn`;
   const drawnSet = new Set(s.drawn);
   for (let n = 1; n <= 75; n++) {
@@ -1194,6 +1204,15 @@ function showGameSettings() {
   $('laughVol').value = Sound.laughVol;
   showRoastSettings();
   showGiftSettings();
+  showSeasonPick();
+}
+function showSeasonPick() {
+  const st = state && state.settings; if (!st) return;
+  const D = SEASON_DATA, today = D.today(), sel = st.season || 'auto';
+  // season names are shown as they are (not translated into the current season)
+  $('seasonPick').innerHTML = `<button data-se="auto" data-raw class="${sel === 'auto' ? 'on' : ''}">🗓️ Automatic<small>by today’s date: ${esc(D.SEASONS[today].name)} now</small></button>` +
+    D.ORDER.map(k => `<button data-se="${k}" data-raw class="${sel === k ? 'on' : ''}">${D.SEASONS[k].host} ${esc(D.SEASONS[k].name)}<small>${esc(D.SEASONS[k].word)} Bingo · ${D.SEASONS[k].mascotEmoji} naughty ${esc(D.SEASONS[k].mascot)} · ${esc(D.SEASONS[k].when)}</small></button>`).join('');
+  $('seasonNote').textContent = 'Changes the name on the board, the letters, the naughty helper, the emoji, the falling bits, the season colors and the music. Every screen switches by itself.';
 }
 function showGiftSettings() {
   const st = state && state.settings; if (!st) return;
@@ -1216,6 +1235,10 @@ $('autoSugarAt').onchange = () => saveSetting({ autoSugarAt: +$('autoSugarAt').v
 $('sugarSecs').onchange = () => saveSetting({ sugarSecs: +$('sugarSecs').value }, `🍭 Sugar rush now lasts ${$('sugarSecs').selectedOptions[0].text}`);
 $('penaltyChk').onchange = () => saveSetting({ elfPenalties: $('penaltyChk').checked });
 $('reviewSecs').onchange = () => saveSetting({ reviewSecs: +$('reviewSecs').value });
+$('seasonPick').addEventListener('click', e => {
+  const b = e.target.closest('button[data-se]'); if (!b) return;
+  saveSetting({ season: b.dataset.se }); // every screen (this one too) switches when the update arrives
+});
 $('themes').addEventListener('click', e => { const b = e.target.closest('button[data-th]'); if (b) saveSetting({ theme: b.dataset.th }); });
 $('laughVol').oninput = () => { Sound.laughVol = +$('laughVol').value; localStorage.setItem('santaBingoLaughVol', String(Sound.laughVol)); };
 $('laughTest').onclick = () => Sound.elfLaugh();

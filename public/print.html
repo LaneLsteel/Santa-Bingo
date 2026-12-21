@@ -43,24 +43,29 @@ body { margin: 0; font-family: 'Nunito', system-ui, sans-serif; color: #1b1b1b; 
 <body>
 <div class="bar"><b id="title">Paper boards</b> <button onclick="print()">🖨️ Print</button> <small>Tip: print in color, “Fit/100%” scale. Give each kid a crayon or dauber!</small></div>
 <div id="out"></div>
+<script src="/seasons.js"></script>
 <script>
 const CODE = (location.pathname.split('/').pop() || '').toUpperCase();
 const n = new URLSearchParams(location.search).get('n');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const logo = '<span class="s">S</span><span class="a">A</span><span class="n">N</span><span class="t">T</span><span class="a2">A</span> Bingo';
+let W = 'SANTA', logo = '';
 (async () => {
   const r = await fetch(`/api/paper?code=${CODE}${n ? '&n=' + n : ''}`);
   const d = await r.json();
+  // the game's season: SANTA Bingo at Christmas, SPOOK Bingo at Halloween…
+  const se = SEASON_DATA.SEASONS[d.season] || SEASON_DATA.SEASONS.christmas;
+  W = se.word; document.title = document.title.replace('Santa', W[0] + W.slice(1).toLowerCase());
+  logo = ['s', 'a', 'n', 't', 'a2'].map((c, i) => `<span class="${c}">${W[i]}</span>`).join('') + ' Bingo';
   if (!r.ok || !d.boards.length) { document.getElementById('out').innerHTML = '<div class="empty">No paper boards yet.<br>Make some from the main screen: 📄 Paper boards.</div>'; return; }
   document.getElementById('title').textContent = `${d.boards.length} paper board${d.boards.length > 1 ? 's' : ''} — ${d.name}`;
   const board = b => `<div class="board">
     <div class="top"><div class="logo">${logo}</div><div class="right"><div class="num">Board #${b.number}</div><img class="qr" alt="" src="/qr.svg?text=${encodeURIComponent('SANTABINGO:' + d.code + ':' + b.number)}"></div></div>
     <div class="who">Name: <span class="line">${/^Board \d+$/.test(b.name) ? '' : esc(b.name)}</span><span class="game">${esc(d.name)}</span></div>
     <div class="grid">
-      ${['var(--col0)', 'var(--col1)', 'var(--col2)', 'var(--col3)', 'var(--col4)'].map((c, i) => `<div class="h" style="background:${c}">${'SANTA'[i]}</div>`).join('')}
+      ${['var(--col0)', 'var(--col1)', 'var(--col2)', 'var(--col3)', 'var(--col4)'].map((c, i) => `<div class="h" style="background:${c}">${W[i]}</div>`).join('')}
       ${b.card.map((x, i) => x === 0 ? '<div class="c free"><b>⭐</b>FREE</div>' : `<div class="c">${x}</div>`).join('')}
     </div>
-    <div class="tip">Color in each number when it's called. Got the pattern? YELL “SANTA BINGO!” and show your board (the master phone scans the code) or say your number: <b>#${b.number}</b></div>
+    <div class="tip">Color in each number when it's called. Got the pattern? YELL “${W} BINGO!” and show your board (the master phone scans the code) or say your number: <b>#${b.number}</b></div>
   </div>`;
   let html = '';
   for (let i = 0; i < d.boards.length; i += 2) html += `<div class="sheet">${board(d.boards[i])}${d.boards[i + 1] ? board(d.boards[i + 1]) : ''}</div>`;

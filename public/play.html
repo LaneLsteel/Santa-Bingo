@@ -290,6 +290,7 @@
   </div>
 </div>
 
+<script src="/seasons.js"></script>
 <script src="/common.js"></script>
 <script src="/nosleep.js"></script>
 <script src="/elf.js"></script>
@@ -428,6 +429,7 @@ function connect() {
 function render(s) {
   if (s.gone) return message('🎄 This game has ended.<br>Thanks for playing!');
   if (s.kicked) { localStorage.removeItem(KEY); location.reload(); return; }
+  if (followSeason(s.season)) return;
   state = s;
   const me = s.me;
   $('gifts').textContent = `${s.giftsOn === false ? '🏆' : '🎁'} ${me.gifts}`;
