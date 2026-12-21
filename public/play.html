@@ -497,7 +497,7 @@ function render(s) {
     pb.innerHTML = c.isMe ? 'Results are in! Waiting for the host…' : `${esc(c.name)} ${r}`;
     pb.classList.add('show');
   } else if (s.review) {
-    pb.innerHTML = `📋 ${esc(s.review.name)} asked for a review!<br>Look at the big screen and tap anything you missed.`;
+    pb.innerHTML = s.review.host ? `📋 Every called number is on the big screen!<br>Check your board and tap anything you missed.` : `📋 ${esc(s.review.name)} asked for a review!<br>Look at the big screen and tap anything you missed.`;
     pb.classList.add('show');
   } else pb.classList.remove('show');
   $('outBanner').classList.toggle('show', me.blackout);

@@ -94,9 +94,17 @@ guests join by scanning a QR code with their phones.
   - **🔊 Caller:** voice on/off, which voice, test.
   - **🧝 Elf:** sugar-rush elf auto on/off, how many uncalled taps, how long he lasts; whether the elf on the shelf
     costs a penalty or is always a silly dare; elf giggle volume.
+  - **🤦 Insults:** 😏 Classic roasts or 🔥 Adult roast (18+, asks for a birthday first; Kids mode always keeps it
+    kid-friendly). Type your own insults (one per line, `{name}` = their name); yours are used first, or tick
+    **Only use my insults**.
   - **🎮 Game:** how long Review calls stays open.
   - **🎨 Colors:** Classic, 🌙 Night, ☀️ Light or 🪩 Neon Rave (changes colors on the TV and every phone).
   The Naughty Elf and Kids mode switches and the speed buttons stay on the main screen.
+- **📊 Secret stats:** in ⚙️ Settings, tap the ⚙️ next to the word Settings 5 times. You see this game's numbers right
+  away; type your STATS_KEY (the one set in Render) once to unlock the whole site: visitors, games played, bingos,
+  roasts, everything the Naughty Elf did, and a hall of fame (and shame).
+- **📋 Show calls** (main screen): pauses the game and puts every called number on the big screen without using
+  anyone's review. It stays up until you click **Back to the game**.
 - **Quick-start tour:** the first time someone joins on their phone, a short tour spotlights each part of the screen
   with a pointing arrow (the ball, tapping to mark, the win pattern, SANTA BINGO, Review calls, gifts, the elf).
   They can **Skip** at any step. It only shows once per phone; **❓ How to play** at the bottom replays it.

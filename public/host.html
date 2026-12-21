@@ -54,7 +54,7 @@
   #drawBtn { flex: 1; font-size: 5vh; padding: 1.6vh; border-radius: 22px; font-family: var(--title); letter-spacing: 3px; }
   .recent { display: flex; gap: 8px; }
   .recent .ball { font-size: 7vh; }
-  .side-btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .side-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .voicebox .vrow input[type=range] { width: 40%; height: auto; accent-color: var(--gold); }
   .voicebox h3 { font-family: var(--title); font-size: 4vh; margin: 2.4vh 0 1.2vh; color: var(--gold); }
   .side-btns .btn { white-space: nowrap; }
@@ -236,6 +236,26 @@
   .setpage.on { display: block; }
   .setbox .vrow { justify-content: flex-start; }
   .setbox .vnote { text-align: left; }
+  #myRoasts { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.9vh; border-radius: 12px; padding: 10px; border: 0; margin: 1vh 0; color: #222; }
+  .agebox { width: min(560px, 92vw); text-align: center; }
+  .agerow { display: flex; gap: 8px; justify-content: center; align-items: center; font-size: 3vh; font-weight: 900; margin: 2vh 0; }
+  .agerow input { width: 4.2em; font: inherit; font-size: 3vh; text-align: center; padding: 8px; border-radius: 12px; border: 0; }
+  .agerow #ageY { width: 5.4em; }
+  .agebox .err { color: #ffb4b4; font-weight: 900; min-height: 1.4em; }
+  #statsGear { cursor: default; user-select: none; }
+  .statsbox { width: min(1100px, 96vw); max-height: 92vh; overflow: auto; text-align: left; }
+  .statsbox h2 { text-align: center; }
+  .statsbox h3 { margin: 2vh 0 1vh; font-size: 2.4vh; }
+  .sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .sgrid div { background: rgba(255,255,255,.1); border-radius: 14px; padding: 10px 12px; }
+  .sgrid b { display: block; font-size: 3.4vh; color: var(--gold); line-height: 1.1; }
+  .sgrid span { font-size: 1.6vh; font-weight: 700; opacity: .85; }
+  .slists { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .slists div { background: rgba(255,255,255,.08); border-radius: 14px; padding: 10px 12px; font-size: 1.8vh; }
+  .slists div b { display: block; margin-bottom: 4px; }
+  .slists ol { margin: 0; padding-left: 1.4em; }
+  .stable { width: 100%; border-collapse: collapse; font-size: 1.7vh; }
+  .stable td, .stable th { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,.1); text-align: left; }
   .mrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 1.4vh; font-weight: 800; font-size: 2vh; }
   .mrow select { font: inherit; font-size: 2vh; padding: 8px; border-radius: 10px; }
   .themes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 1.6vh; }
@@ -345,6 +365,7 @@
           <button class="btn ghost small" id="undoBtn" title="Put the last ball back">↶ Undo</button>
           <button class="btn ghost small" id="voiceBtn" title="Music, caller voice, elf, colors…">⚙️ Settings</button>
           <button class="btn ghost small" id="musicBtn" title="Christmas music on/off">🎵 Music</button>
+          <button class="btn ghost small" id="callsBtn" title="Pause and put every called number on the big screen (doesn't use anyone's review)">📋 Show calls</button>
           <button class="btn ghost small" id="roundBtn">New round</button>
           <button class="btn ghost small" id="awardsBtn">🏆 Awards</button>
           <button class="btn ghost small" id="paperBtn" title="Print bingo boards for people without a phone">📄 Paper</button>
@@ -427,9 +448,9 @@
 <!-- ⚙️ settings -->
 <div class="overlay" id="voiceOverlay">
   <div class="panel voicebox setbox">
-    <h2>⚙️ Settings</h2>
+    <h2><span id="statsGear" title="⚙️">⚙️</span> Settings</h2>
     <div class="settabs" id="setTabs">
-      <button data-t="music" class="on">🎵 Music</button><button data-t="voice">🔊 Caller</button><button data-t="elf">🧝 Elf</button><button data-t="game">🎮 Game</button><button data-t="colors">🎨 Colors</button>
+      <button data-t="music" class="on">🎵 Music</button><button data-t="voice">🔊 Caller</button><button data-t="elf">🧝 Elf</button><button data-t="roast">🤦 Insults</button><button data-t="game">🎮 Game</button><button data-t="colors">🎨 Colors</button>
     </div>
 
     <div class="setpage" data-p="music">
@@ -468,6 +489,17 @@
       <div class="vrow">🔈 <input type="range" id="laughVol" min="0" max="1" step="0.05"> 🔊 <button class="btn green small" id="laughTest" type="button">▶ Test</button></div>
     </div>
 
+    <div class="setpage" data-p="roast">
+      <div class="msrc" id="roastMode">
+        <label><input type="radio" name="roastMode" value="classic"><span>😏 Classic roasts <small>The family-friendly burns you get now for a fake SANTA BINGO.</small></span></label>
+        <label><input type="radio" name="roastMode" value="adult"><span>🔥 Adult roast (18+) <small>No mercy. Swearing and brutal burns. Asks for a birthday first, and Kids mode always switches it back to kid-friendly.</small></span></label>
+      </div>
+      <h3>✍️ Your own insults</h3>
+      <div class="vnote">One per line. <b>{name}</b> becomes the person’s name, like: <i>{name}, put the eggnog down!</i> Yours get used first.</div>
+      <textarea id="myRoasts" rows="5" maxlength="8000" placeholder="{name}, put the eggnog down and look at your board!&#10;Nice try, {name}. Santa saw that."></textarea>
+      <div class="vrow"><button class="btn green small" id="myRoastsSave" type="button">💾 Save my insults</button><label><input type="checkbox" id="ownOnlyChk"> Only use my insults</label></div>
+    </div>
+
     <div class="setpage" data-p="game">
       <div class="mrow"><span>📋 “Review calls” stays on screen for:</span><select id="reviewSecs"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option></select></div>
       <div class="vnote">Speed, Kids mode, One gift each and the Naughty Elf are right on the main screen.</div>
@@ -484,6 +516,34 @@
     </div>
 
     <button class="btn gold" id="voiceClose">Done</button>
+  </div>
+</div>
+
+<!-- 🔥 adult roast age check -->
+<div class="overlay" id="ageOverlay">
+  <div class="panel voicebox agebox">
+    <h2>🔥 Adult roast mode</h2>
+    <p>This mode swears and roasts people hard. Type your birthday to show you’re 18 or older.</p>
+    <div class="agerow">
+      <input id="ageM" inputmode="numeric" maxlength="2" placeholder="MM" aria-label="Birth month">/
+      <input id="ageD" inputmode="numeric" maxlength="2" placeholder="DD" aria-label="Birth day">/
+      <input id="ageY" inputmode="numeric" maxlength="4" placeholder="YYYY" aria-label="Birth year">
+    </div>
+    <label class="vrow"><input type="checkbox" id="ageOk"> I’m 18 or older and everyone playing is okay with adult language</label>
+    <div class="err" id="ageErr"></div>
+    <div class="vrow"><button class="btn ghost" id="ageNo" type="button">Never mind</button><button class="btn" id="ageYes" type="button">🔥 Turn it on</button></div>
+  </div>
+</div>
+
+<!-- 📊 hidden stats (tap the ⚙️ in Settings 5 times) -->
+<div class="overlay" id="statsOverlay">
+  <div class="panel voicebox statsbox">
+    <h2>📊 Secret stats</h2>
+    <form id="statsKeyForm" class="vrow" autocomplete="off">
+      <span>🔑 Secret stats key:</span><input type="password" id="statsKey" placeholder="your STATS_KEY"><button class="btn green small" type="submit">Unlock</button>
+    </form>
+    <div id="statsBody"></div>
+    <div class="vrow"><button class="btn ghost small" id="statsForget" type="button">🔒 Forget key on this computer</button><button class="btn gold" id="statsClose" type="button">Done</button></div>
   </div>
 </div>
 
@@ -666,7 +726,8 @@ function render(s) {
         Sound.unlock(); Sound.ding();
       });
     }
-    $('reviewTitle').innerHTML = `📋 ${esc(s.review.name)} asked for a review!`;
+    $('reviewTitle').innerHTML = s.review.host ? '📋 Every number called so far' : `📋 ${esc(s.review.name)} asked for a review!`;
+    if (s.review.host) $('reviewLeft').textContent = '⏸ Game paused — everyone check your boards and tap anything you missed.';
     reviewUntil = s.review.until || 0;
   } else $('reviewOverlay').classList.remove('show');
   $('pausedTag').style.display = paused ? 'block' : 'none';
@@ -1100,6 +1161,7 @@ function showGameSettings() {
   $('reviewSecs').value = String(st.reviewSecs);
   document.querySelectorAll('#themes button').forEach(b => b.classList.toggle('on', b.dataset.th === st.theme));
   $('laughVol').value = Sound.laughVol;
+  showRoastSettings();
 }
 async function saveSetting(obj, msg) {
   try { await api('/api/host/settings', { code: CODE, settings: obj }); if (msg) toast(msg); }
@@ -1113,6 +1175,161 @@ $('reviewSecs').onchange = () => saveSetting({ reviewSecs: +$('reviewSecs').valu
 $('themes').addEventListener('click', e => { const b = e.target.closest('button[data-th]'); if (b) saveSetting({ theme: b.dataset.th }); });
 $('laughVol').oninput = () => { Sound.laughVol = +$('laughVol').value; localStorage.setItem('santaBingoLaughVol', String(Sound.laughVol)); };
 $('laughTest').onclick = () => Sound.elfLaugh();
+
+// ---------- 🤦 insults ----------
+let roastsLoaded = false;
+async function loadMyRoasts() {
+  try { const r = await api('/api/games/roasts', { code: CODE }); $('myRoasts').value = (r.roasts || []).join('\n'); roastsLoaded = true; } catch {}
+}
+function showRoastSettings() {
+  const st = state && state.settings; if (!st) return;
+  document.querySelectorAll('#roastMode input').forEach(i => { i.checked = i.value === st.roastMode; });
+  $('ownOnlyChk').checked = !!st.ownOnly;
+  if (!roastsLoaded) loadMyRoasts();
+}
+$('myRoastsSave').onclick = async () => {
+  const lines = $('myRoasts').value.split('\n').map(l => l.trim()).filter(Boolean);
+  try { const r = await api('/api/games/roasts', { code: CODE, roasts: lines }); $('myRoasts').value = r.roasts.join('\n'); toast(r.roasts.length ? `💾 Saved ${r.roasts.length} insult${r.roasts.length === 1 ? '' : 's'}` : 'Your insults are cleared'); }
+  catch (e) { toast(e.message); }
+};
+$('ownOnlyChk').onchange = () => {
+  if ($('ownOnlyChk').checked && !$('myRoasts').value.trim()) toast('Type and save a few insults first, or the built-in ones keep coming');
+  saveSetting({ ownOnly: $('ownOnlyChk').checked }, $('ownOnlyChk').checked ? 'Only your insults from now on' : 'Your insults first, then the built-in ones');
+};
+const ADULT_KEY = 'santaBingoAdultOK';
+$('roastMode').addEventListener('change', e => {
+  const v = e.target.value;
+  if (v === 'classic') return saveSetting({ roastMode: 'classic' }, '😏 Back to classic roasts');
+  // 🔥 adult: ask for a birthday first (once per computer)
+  document.querySelectorAll('#roastMode input').forEach(i => { i.checked = i.value === ((state.settings || {}).roastMode || 'classic'); });
+  ['ageM', 'ageD', 'ageY'].forEach(i => { $(i).value = ''; }); $('ageOk').checked = false; $('ageErr').textContent = '';
+  $('ageOverlay').classList.add('show'); setTimeout(() => $('ageM').focus(), 50);
+});
+function ageFrom(m, d, y) {
+  const b = new Date(y, m - 1, d);
+  if (!y || y < 1900 || b.getMonth() !== m - 1 || b.getDate() !== d || b > new Date()) return null;
+  const now = new Date(); let age = now.getFullYear() - y;
+  if (now.getMonth() < m - 1 || (now.getMonth() === m - 1 && now.getDate() < d)) age--;
+  return age;
+}
+$('ageNo').onclick = () => $('ageOverlay').classList.remove('show');
+$('ageYes').onclick = () => {
+  const age = ageFrom(+$('ageM').value, +$('ageD').value, +$('ageY').value);
+  if (age === null) return void ($('ageErr').textContent = 'That birthday doesn’t look right. Try MM / DD / YYYY.');
+  if (age < 18) { $('ageErr').textContent = 'Sorry, adult roast mode is only for grown-ups (18+). Classic roasts stay on.'; return; }
+  if (!$('ageOk').checked) return void ($('ageErr').textContent = 'Tick the box to say everyone is okay with adult language.');
+  localStorage.setItem(ADULT_KEY, String(Date.now()));
+  $('ageOverlay').classList.remove('show');
+  saveSetting({ roastMode: 'adult' }, state.kids ? '🔥 Adult roasts are saved, but Kids mode is on, so it stays kid-friendly until you switch Kids mode off' : '🔥 Adult roast mode is ON. God help them.');
+};
+['ageM', 'ageD'].forEach((i, k) => $(i).addEventListener('input', () => { if ($(i).value.length >= 2) $(k ? 'ageY' : 'ageD').focus(); }));
+
+// ---------- 📊 hidden stats: tap the ⚙️ in Settings 5 times ----------
+let gearTaps = [];
+$('statsGear').addEventListener('click', () => {
+  const now = Date.now(); gearTaps = gearTaps.filter(t => now - t < 2500); gearTaps.push(now);
+  if (gearTaps.length >= 5) { gearTaps = []; openStats(); }
+});
+const STATS_KEY_LS = 'santaBingoStatsKey';
+const num = n => (n || 0).toLocaleString();
+const when = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
+function thisGameHTML() {
+  const s = state; if (!s) return '';
+  const t = s.tally || {}, ps = s.players || [];
+  const most = (f, n = 3) => ps.filter(p => f(p) > 0).sort((a, b) => f(b) - f(a)).slice(0, n);
+  const list = (title, arr, f, unit) => `<div><b>${title}</b>${arr.length ? `<ol>${arr.map(p => `<li>${esc(p.name)} — ${f(p)} ${unit}</li>`).join('')}</ol>` : '<i>nobody yet</i>'}</div>`;
+  return `<h3>🎄 This game: ${esc(s.name || CODE)} (round ${s.round || 1})</h3>
+  <div class="sgrid">
+    <div><b>${ps.length}</b><span>players (${ps.filter(p => p.online).length} online, ${ps.filter(p => p.paper).length} paper)</span></div>
+    <div><b>${s.drawn.length}</b><span>balls called this round · ${num(t.balls)} all game</span></div>
+    <div><b>${num(ps.reduce((a, p) => a + (p.gifts || 0), 0))}</b><span>gifts won</span></div>
+    <div><b>${num(t.falseBingos)}</b><span>fake SANTA BINGOs</span></div>
+    <div><b>${num(t.elfPranks)}</b><span>naughty elf pranks</span></div>
+    <div><b>${num(t.elfShelf)}</b><span>times on the shelf</span></div>
+    <div><b>${num((t.sugarAuto || 0) + (t.sugarManual || 0))}</b><span>sugar rushes (${num(t.sugarAuto)} caught cheating)</span></div>
+    <div><b>${num(t.reviews)}</b><span>reviews used · ${num(t.hostReviews)} by you</span></div>
+  </div>
+  <div class="slists" style="margin-top:10px">
+    ${list('🎁 Most gifts', most(p => p.gifts || 0), p => p.gifts, '🎁')}
+    ${list('🤡 Most fake bingos', most(p => p.falseClaims || 0), p => p.falseClaims, '🤡')}
+    ${list('🧝 Most elfed', most(p => p.elfHits || 0), p => p.elfHits, 'times')}
+  </div>`;
+}
+function siteHTML(d) {
+  const e = d.events || {}, kinds = Object.entries(d.kinds || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k)} ${n}`).join(' · ');
+  const list = (title, arr, unit) => `<div><b>${title}</b>${arr && arr.length ? `<ol>${arr.map(r => `<li>${esc(r.name)} — ${num(r.n)} ${unit}</li>`).join('')}</ol>` : '<i>nobody yet</i>'}</div>`;
+  return `<h3>🌐 Whole site (since ${when(d.since)})</h3>
+  <div class="sgrid">
+    <div><b>${num(d.uniqueDevices)}</b><span>different phones & computers</span></div>
+    <div><b>${num(d.totalVisits)}</b><span>page visits (${num(d.visits.phone)} phone · ${num(d.visits.tv)} TV · ${num(d.visits.home)} home)</span></div>
+    <div><b>${num(d.joins)}</b><span>times someone joined a game</span></div>
+    <div><b>${num(d.gamesCreated)}</b><span>games created</span></div>
+    <div><b>${num(e.gamesPlayed)}</b><span>games actually played</span></div>
+    <div><b>${num(e.rounds)}</b><span>new rounds started</span></div>
+    <div><b>${num(e.balls)}</b><span>balls called</span></div>
+    <div><b>${num(d.peakOnline)}</b><span>most playing at once · ${when(d.peakAt)}</span></div>
+    <div><b>${num(d.liveNow.online)}</b><span>phones online right now (${d.liveNow.games} game${d.liveNow.games === 1 ? '' : 's'})</span></div>
+    <div><b>${num(d.today.visits)}</b><span>visits today · ${num(d.today.joins)} joins</span></div>
+  </div>
+  <h3>🏆 Bingos</h3>
+  <div class="sgrid">
+    <div><b>${num(e.bingos)}</b><span>real SANTA BINGOs</span></div>
+    <div><b>${num(e.blackouts)}</b><span>full-board blackouts</span></div>
+    <div><b>${num(e.falseBingos)}</b><span>fake SANTA BINGOs</span></div>
+    <div><b>${num(e.roasted)}</b><span>people roasted</span></div>
+    <div><b>${num(e.adultRoasts)}</b><span>🔥 adult roasts served</span></div>
+    <div><b>${num(e.forfeits)}</b><span>bingos lost for not yelling</span></div>
+    <div><b>${num(e.reviews)}</b><span>reviews used · ${num(e.hostReviews)} by the game master</span></div>
+  </div>
+  <h3>🧝 The Naughty Elf</h3>
+  <div class="sgrid">
+    <div><b>${num(e.elfPranks)}</b><span>boards pranked</span></div>
+    <div><b>${num(e.elfDoodles)}</b><span>kid doodles drawn</span></div>
+    <div><b>${num(e.elfShelf)}</b><span>times put on the shelf</span></div>
+    <div><b>${num(e.sugarAuto)}</b><span>🍭 sugar rushes that caught a cheater</span></div>
+    <div><b>${num(e.sugarManual)}</b><span>🍭 sugar rushes you sent</span></div>
+  </div>
+  <h3>👑 Hall of fame (and shame)</h3>
+  <div class="slists">
+    ${list('🎁 Most SANTA BINGOs', d.top.gifts, 'wins')}
+    ${list('🤡 Most roasted', d.top.roasted, 'roasts')}
+    ${list('🧝 Elf’s favorite victim', d.top.elfed, 'pranks')}
+    ${list('🍭 Caught cheating by the sugar elf', d.top.sugared, 'times')}
+    ${list('📚 Put the elf on the shelf most', d.top.shelf, 'times')}
+    ${list('🙉 Forgot to yell it', d.top.forfeits, 'times')}
+  </div>
+  <h3>📅 Last 7 days</h3>
+  <table class="stable"><tr><th>Day</th><th>Visits</th><th>Devices</th><th>Joins</th></tr>${d.days.map(x => `<tr><td>${esc(x.d)}</td><td>${x.visits}</td><td>${x.devices}</td><td>${x.joins}</td></tr>`).join('') || '<tr><td colspan=4>nothing yet</td></tr>'}</table>
+  <h3>📱 Devices</h3><div>${kinds || '—'}</div>
+  <h3>👋 Who joined lately</h3>
+  <table class="stable"><tr><th>When</th><th>Name</th><th>Game</th><th>Device</th></tr>${d.joined.map(j => `<tr><td>${when(j.t)}</td><td>${esc(j.name)}</td><td>${esc(j.game)}</td><td>${esc(j.kind)}</td></tr>`).join('') || '<tr><td colspan=4>nobody yet</td></tr>'}</table>`;
+}
+async function openStats() {
+  $('voiceOverlay').classList.remove('show');
+  $('statsOverlay').classList.add('show');
+  const key = localStorage.getItem(STATS_KEY_LS) || '';
+  $('statsKeyForm').style.display = 'none';
+  $('statsBody').innerHTML = thisGameHTML() + '<h3>🌐 Whole site</h3><div class="vnote">Loading…</div>';
+  try {
+    const r = await fetch('/api/stats?key=' + encodeURIComponent(key));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Locked');
+    $('statsBody').innerHTML = thisGameHTML() + siteHTML(d);
+  } catch (err) {
+    $('statsKeyForm').style.display = '';
+    $('statsBody').innerHTML = thisGameHTML() + `<h3>🌐 Whole site</h3><div class="vnote">${key ? '🔒 ' + esc(err.message) + ' ' : ''}Type your secret stats key (the <b>STATS_KEY</b> you set in Render) to see everything. This computer will remember it.</div>`;
+    setTimeout(() => $('statsKey').focus(), 50);
+  }
+}
+$('statsKeyForm').onsubmit = e => { e.preventDefault(); localStorage.setItem(STATS_KEY_LS, $('statsKey').value.trim()); $('statsKey').value = ''; openStats(); };
+$('statsForget').onclick = () => { localStorage.removeItem(STATS_KEY_LS); toast('🔒 Stats key forgotten on this computer'); openStats(); };
+$('statsClose').onclick = () => $('statsOverlay').classList.remove('show');
+
+// ---------- 📋 show every called number (moderator) ----------
+$('callsBtn').onclick = async () => {
+  Sound.unlock();
+  try { await api('/api/host/review', { code: CODE }); } catch (e) { toast(e.message); }
+};
 
 // ---------- controls ----------
 async function draw() {

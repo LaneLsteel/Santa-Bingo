@@ -320,6 +320,76 @@ function checkClaim(game, player) {
     applied: false,
   };
 }
+// 🔥 adult roast mode (18+, switched on in ⚙️ Settings after an age check). Brutal, but about the bingo, not who people are.
+const ADULT_ROASTS = [
+  "{name}, you had ONE job. Listen to numbers. A golden retriever could do this, and he'd be less smug about it.",
+  "That's not a bingo, {name}. That's a cry for help with a dauber.",
+  "{name}, I've seen smarter boards at a Chuck E. Cheese. And those were the ones the kids threw up on.",
+  "Congratulations, {name}! You just yelled BINGO with the confidence of a man who has never once been right.",
+  "{name}, your board is so wrong it should come with a warning label and a lawyer.",
+  "Damn, {name}. Even the elf is embarrassed for you, and he's been eating syrup off the floor.",
+  "{name}, you couldn't win this game if we handed you the balls one at a time and pointed.",
+  "Somewhere, {name}'s third-grade math teacher just felt a cold chill and doesn't know why.",
+  "{name}, that wasn't a bingo. That was a hate crime against the number 75.",
+  "Bold move, {name}. Wrong as hell, but bold.",
+  "{name}, you're the reason they put instructions on shampoo.",
+  "If being wrong burned calories, {name}, you'd be a damn supermodel by now.",
+  "{name}, Santa just moved you from the naughty list to the 'genuinely concerning' list.",
+  "We're not mad, {name}. We're just disappointed. Okay, we're also a little mad.",
+  "{name}, you yelled BINGO like you were proposing, and just like last time, the answer is no.",
+  "That board has more made-up numbers than {name}'s tax return.",
+  "{name}, the elf has filed a restraining order against your dauber.",
+  "{name}, you're like a GPS that only says 'recalculating.' Every damn time.",
+  "Even autocorrect couldn't fix what {name} just did.",
+  "{name}, I'd explain what went wrong, but I left my crayons in the car.",
+  "{name}, you have the confidence of a Christmas tree on a Ford Pinto roof.",
+  "Give it up for {name}, who just turned a family bingo night into a cautionary tale!",
+  "{name}, your board looks like you played bingo by smelling the numbers.",
+  "Somebody check on {name}'s brain. I think it's buffering.",
+  "{name}, you've been wrong so many times tonight the elf started a tally on the fridge.",
+  "That wasn't a bingo, {name}. That was a confession.",
+  "{name}, you're the human version of a participation trophy that got left out in the rain.",
+  "Hey {name}, the numbers are CALLED OUT LOUD. You don't have to make your own.",
+  "{name}, your gift this year is a hearing test. Merry Christmas.",
+  "The only thing {name} has lined up tonight is disappointment.",
+  "{name}, even the fruitcake has more going on upstairs than you right now.",
+  "I've seen better guesses from a Magic 8 Ball with a cracked window, {name}.",
+  "{name}, you're one wrong bingo away from being uninvited from next Christmas.",
+  "Damn, {name}, did you mark your board or just sneeze on it?",
+  "{name}, that's the most wrong a person has been since somebody said 'hold my eggnog.'",
+  "{name}, your bingo card just asked for a new owner.",
+  "Ladies and gentlemen, {name}: proof that you can be loud AND wrong at the same time.",
+  "{name}, you couldn't find a bingo with a map, a flashlight, and the elf holding your hand.",
+  "{name}, if stupidity glowed, you'd be the star on top of the tree.",
+  "Not a bingo, {name}. Not even close. Not even in the same ZIP code.",
+  "{name}, the reindeer are laughing at you. And they eat lichen off rocks for fun.",
+  "{name}, you yelled bingo so fast your brain is still back there trying to catch up.",
+  "We're gonna need a bigger roast for {name}. This one's running out of material.",
+  "{name}, you're like a snow globe: shaken up, full of crap, and nothing inside makes sense.",
+  "Hey {name}, just so you know, the 'B' in bingo doesn't stand for 'bullshit.'",
+  "{name}, that's a lot of confidence for somebody holding a board full of lies.",
+  "Somebody give {name} a juice box and a nap. It's been a long night for that brain.",
+  "{name}, you've single-handedly lowered the IQ of this whole Christmas party.",
+  "{name}, the elf took one look at your board and asked for a transfer to the North Pole mailroom.",
+  "{name}, if you were a Christmas light, you'd be the one that makes the whole strand go out.",
+  "{name}, your bingo skills are like your cooking: everybody's too polite to say it, except me.",
+  "Wow, {name}. Just wow. Grab a seat, think about your choices, and maybe a stiff drink.",
+  "{name}, that board is faker than Uncle Bob's 'I'll pay you back.'",
+  "{name}, I'm not saying you're the worst bingo player ever. The scoreboard is saying it.",
+  "Merry Christmas, {name}! Your gift is the shame. Enjoy it, it's one size fits all.",
+  "{name}, you've got the attention span of a squirrel that's been mainlining candy canes.",
+  "{name}, that's not a winning line. That's a crime scene.",
+  "Did {name} just call bingo? Bless your heart. And by that I mean what the hell.",
+  "{name}, you're the plot twist nobody asked for.",
+  "Breaking news: {name} is still wrong. More at eleven.",
+];
+const ADULT_EXTRAS = [
+  "And ANOTHER one, {name}? Unbelievable.",
+  "Oh, we're not done. {name} made this one up too.",
+  "Keep going, {name}. Dig that hole deeper.",
+  "Yep. Also fake. Shocking.",
+  "At this point, {name}, just hand the dauber to the dog.",
+];
 // the game master's own roast lines win; {name} becomes the player's name
 const KID_NOPES = [
   'Oops, {name}! Not quite yet. Keep listening, you\'re so close! ⭐',
@@ -331,8 +401,12 @@ function pickRoasts(game, player, count) {
   const fill = r => r.replace(/\{name\}/gi, () => player.name);
   if (!count) return { roast: null, extraRoasts: [] };
   if (game.kids) return { roast: fill(KID_NOPES[crypto.randomInt(KID_NOPES.length)]), extraRoasts: [] }; // kids mode: no roasts, just encouragement
-  // the game master's own lines go first, then the built-in ones; nothing repeats until every line has been used
-  const pool = [...(game.roasts || []).filter(Boolean).map(r => 'c:' + r), ...ROASTS.map(r => 'b:' + r)];
+  // the game master's own lines go first, then the built-in ones (classic or 🔥 adult); nothing repeats until every line has been used
+  const set = settingsOf(game), adult = set.roastMode === 'adult';
+  const mine = (game.roasts || []).filter(Boolean).map(r => 'c:' + r);
+  const builtIn = adult ? ADULT_ROASTS.map(r => 'a:' + r) : ROASTS.map(r => 'b:' + r);
+  const pool = set.ownOnly && mine.length ? mine : [...mine, ...builtIn];
+  if (adult) tally(game, 'adultRoasts');
   let used = new Set(game.usedRoasts || []);
   const out = [];
   while (out.length < count) {
@@ -343,7 +417,7 @@ function pickRoasts(game, player, count) {
     used.add(k); out.push(fill(k.slice(2)));
   }
   game.usedRoasts = [...used];
-  return { roast: out[0], extraRoasts: out.slice(1) };
+  return { roast: out[0], extraRoasts: out.length > 1 ? out.slice(1) : (adult ? ADULT_EXTRAS.map(fill) : []) };
 }
 
 // ---------- the Naughty Elf ----------
@@ -352,6 +426,7 @@ function elfTargets(g, exceptId) {
 }
 // the elf either steals a mark off the board or marks a space for them (usually a wrong one)
 function elfSend(g, from, target) {
+  tally(g, g.kids ? 'elfDoodles' : 'elfPranks', 1, target.name);
   if (g.kids) { // kids mode: the elf only draws silly things on your picture, your board is safe
     target.elfHits = (target.elfHits || 0) + 1;
     const doodle = elfDoodle(target, true);
@@ -407,6 +482,8 @@ const DEFAULT_SETTINGS = {
   theme: 'classic',     // colors on every screen
   reviewSecs: 15,       // how long "Review calls" stays on the big screen
   elfPenalties: true,   // putting the elf on the shelf costs a random penalty (off = always a silly dare)
+  roastMode: 'classic', // 'classic' or 'adult' (🔥 18+, after an age check on the main screen)
+  ownOnly: false,       // only use the game master's own insults
 };
 // the sugar-rush elf goes wild on one board: marks and un-marks spaces at random speeds
 function startSugar(g, p, auto) {
@@ -414,6 +491,7 @@ function startSugar(g, p, auto) {
   const ms = SUGAR_MS() || settingsOf(g).sugarSecs * 1000;
   const run = { id: id(10), pid: p.id, name: p.name, auto: !!auto, until: Date.now() + ms + BERSERK_INTRO_MS, starts: Date.now() + BERSERK_INTRO_MS };
   g.berserk = run;
+  tally(g, auto ? 'sugarAuto' : 'sugarManual', 1, p.name);
   p.sugarRound = g.round; // he only comes by himself once per round per person
   broadcast(code);
   // give everyone a few seconds to hear the announcement, then he goes wild
@@ -456,6 +534,8 @@ function cleanSettings(input, old) {
   if (THEMES.includes(input.theme)) s.theme = input.theme;
   if (input.reviewSecs != null && !isNaN(input.reviewSecs)) s.reviewSecs = num(input.reviewSecs, 5, 60);
   if (typeof input.elfPenalties === 'boolean') s.elfPenalties = input.elfPenalties;
+  if (['classic', 'adult'].includes(input.roastMode)) s.roastMode = input.roastMode;
+  if (typeof input.ownOnly === 'boolean') s.ownOnly = input.ownOnly;
   return s;
 }
 const SUGAR_MS = () => (Number(process.env.BERSERK_MS) || 0); // tests can shorten it
@@ -520,6 +600,8 @@ function applyClaim(game, claim) {
   const p = P(game, claim.playerId);
   if (!p) return;
   p.pendingClaim = false;
+  tally(game, { forfeit: 'forfeits', false: 'falseBingos', bingo: 'bingos', blackout: 'blackouts' }[claim.verdict] || 'claims', 1, p.name);
+  if (claim.verdict === 'false' && claim.wrong && !game.kids) tally(game, 'roasted', 1, p.name);
   if (claim.verdict === 'forfeit') {
     // didn't yell it: no gift, and the bingo they had is burned
     p.forfeits = (p.forfeits || 0) + 1;
@@ -550,6 +632,7 @@ function hostView(g) {
     })).sort((a, b) => b.gifts - a.gifts || a.name.localeCompare(b.name)),
     claim: g.claims[0] || null,
     review: g.review || null,
+    tally: g.tally || {},
     reviewsLeft: g.reviewsLeft ?? 2,
     queued: Math.max(0, g.claims.length - 1),
     lines: patternOf(g).shapes.map(l => l.cells),
@@ -674,9 +757,22 @@ function serveFile(res, file) {
 // counts start over whenever the server restarts or gets a new version.
 const STATS_FILE = process.env.STATS_FILE || path.join(__dirname, 'stats-data.json');
 const STATS_KEY = process.env.STATS_KEY || '';
-let stats = { since: Date.now(), visits: { home: 0, tv: 0, phone: 0 }, devices: {}, joins: 0, gamesCreated: 0, peakOnline: 0, peakAt: 0, days: {}, recent: [], joined: [] };
+let stats = { since: Date.now(), visits: { home: 0, tv: 0, phone: 0 }, devices: {}, joins: 0, gamesCreated: 0, peakOnline: 0, peakAt: 0, days: {}, recent: [], joined: [], events: {}, people: {} };
 try { if (fs.existsSync(STATS_FILE)) stats = Object.assign(stats, JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'))); } catch {}
+stats.events = stats.events || {}; stats.people = stats.people || {};
 let statsTimer = null;
+// count something that happened in a game: site-wide, for this game, and (optionally) for one person by name
+function tally(g, key, n = 1, who) {
+  stats.events[key] = (stats.events[key] || 0) + n;
+  if (g) { g.tally = g.tally || {}; g.tally[key] = (g.tally[key] || 0) + n; }
+  if (who) {
+    const k = String(who).trim().toLowerCase().slice(0, 30);
+    let r = stats.people[k];
+    if (!r && Object.keys(stats.people).length < 1000) r = stats.people[k] = { name: String(who).slice(0, 30) };
+    if (r) { r[key] = (r[key] || 0) + n; r.name = String(who).slice(0, 30); }
+  }
+  saveStats();
+}
 function saveStats() {
   clearTimeout(statsTimer);
   statsTimer = setTimeout(() => fs.writeFile(STATS_FILE + '.tmp', JSON.stringify(stats), e => { if (!e) fs.rename(STATS_FILE + '.tmp', STATS_FILE, () => {}); }), 1000);
@@ -726,6 +822,28 @@ function countOnline() {
   const now = new Set(clients.filter(c => c.role === 'player').map(c => c.code + c.playerId)).size;
   if (now > stats.peakOnline) { stats.peakOnline = now; stats.peakAt = Date.now(); saveStats(); }
   return now;
+}
+// the hidden 📊 window in ⚙️ Settings on the main screen (same secret key as /stats)
+function statsJSON(req, res, url) {
+  const local = /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '') && !req.headers['x-forwarded-for'];
+  if (!(STATS_KEY ? url.searchParams.get('key') === STATS_KEY : local)) return json(res, 403, { error: STATS_KEY ? 'Wrong secret key.' : 'Set STATS_KEY in Render to see stats.' });
+  const devs = Object.values(stats.devices), kinds = {};
+  for (const d of devs) kinds[d.kind] = (kinds[d.kind] || 0) + 1;
+  const people = Object.values(stats.people);
+  const top = (key, n = 5) => people.filter(r => r[key]).sort((a, b) => b[key] - a[key]).slice(0, n).map(r => ({ name: r.name, n: r[key] }));
+  const live = Object.values(games).filter(g => clients.some(c => c.code === g.code));
+  json(res, 200, {
+    since: stats.since,
+    visits: stats.visits, totalVisits: stats.visits.home + stats.visits.tv + stats.visits.phone,
+    uniqueDevices: devs.length, kinds,
+    joins: stats.joins, gamesCreated: stats.gamesCreated, peakOnline: stats.peakOnline, peakAt: stats.peakAt,
+    events: stats.events, people: people.length,
+    today: stats.days[today()] ? { visits: stats.days[today()].visits, devices: stats.days[today()].devices.length, joins: stats.days[today()].joins } : { visits: 0, devices: 0, joins: 0 },
+    days: Object.entries(stats.days).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7).map(([d, v]) => ({ d, visits: v.visits, devices: v.devices.length, joins: v.joins })),
+    top: { gifts: top('bingos'), blackouts: top('blackouts', 3), roasted: top('roasted'), elfed: top('elfPranks'), sugared: top('sugarAuto'), shelf: top('elfShelf', 3), reviews: top('reviews', 3), forfeits: top('forfeits', 3) },
+    liveNow: { games: live.length, online: clients.filter(c => c.role === 'player').length },
+    joined: stats.joined.slice(0, 15),
+  });
 }
 function statsPage(req, res, url) {
   const ip = req.socket.remoteAddress || '';
@@ -869,11 +987,23 @@ const routes = {
     if (g.claims.length) return json(res, 409, { error: 'Wait — someone is getting checked!' });
     if (g.review) return json(res, 409, { error: 'A review is already on the big screen!' });
     p.reviewsLeft = left - 1;
+    tally(g, 'reviews', 1, p.name);
     const REVIEW_MS = settingsOf(g).reviewSecs * 1000;
     g.review = { name: p.name, at: Date.now(), until: Date.now() + REVIEW_MS };
     const at = g.review.at;
     setTimeout(() => { const gg = G(code); if (gg && gg.review && gg.review.at === at) { gg.review = null; broadcast(code); } }, REVIEW_MS);
     broadcast(code);
+    json(res, 200, { ok: true });
+  },
+
+  // the game master puts every called number on the big screen (doesn't use anyone's review; stays up until closed)
+  'POST /api/host/review': async (req, res) => {
+    const { code } = await readBody(req);
+    const g = G(code);
+    if (!g) return json(res, 404, {});
+    if (g.claims.length) return json(res, 409, { error: 'Finish checking the SANTA BINGO first!' });
+    if (!g.drawn.length) return json(res, 409, { error: 'No numbers have been called yet!' });
+    if (!g.review) { g.review = { name: 'The game master', host: true, at: Date.now(), until: 0 }; tally(g, 'hostReviews'); broadcast(code); }
     json(res, 200, { ok: true });
   },
 
@@ -942,6 +1072,8 @@ const routes = {
     if (!left.length) return json(res, 409, { error: 'All 75 balls have been drawn!' });
     const n = left[crypto.randomInt(left.length)];
     g.drawn.push(n); g.current = n;
+    tally(g, 'balls');
+    if (!g.played) { g.played = true; tally(g, 'gamesPlayed'); }
     broadcast(code);
     json(res, 200, { n });
   },
@@ -1090,24 +1222,13 @@ const routes = {
     const g = G(code);
     if (!g) return json(res, 404, {});
     g.drawn = []; g.current = null; g.claims = []; g.review = null; g.pattern = PATTERNS[pattern] ? pattern : 'line'; g.round = (g.round || 1) + 1; g.reviewsLeft = 2;
+    tally(g, 'rounds');
     for (const p of Object.values(g.players)) {
       Object.assign(p, { card: p.paper ? p.card : newCard(), marks: [FREE], usedLines: [], blackout: false, pendingClaim: false, reviewsLeft: 1 }); // paper boards keep their printed card
       if (!keepGifts) { p.gifts = 0; p.falseClaims = 0; p.forfeits = 0; }
     }
     broadcast(code);
     json(res, 200, { ok: true });
-  },
-
-  // someone asked "what's been called?" -- only 2 looks per round
-  'POST /api/host/review': async (req, res) => {
-    const { code } = await readBody(req);
-    const g = G(code);
-    if (!g) return json(res, 404, {});
-    const left = g.reviewsLeft ?? 2;
-    if (left <= 0) return json(res, 409, { error: 'No more reviews this round!' });
-    g.reviewsLeft = left - 1;
-    broadcast(code);
-    json(res, 200, { reviewsLeft: g.reviewsLeft });
   },
 
   // the prank: the main screen sneaks a mark onto (or off) someone's board
@@ -1152,6 +1273,7 @@ const routes = {
     if (g.elf.holder !== playerId) return json(res, 409, { error: "You don't have the elf!" });
     if (targetId === 'sleep') {
       const nap = elfNap(g, from);
+      tally(g, 'elfShelf', 1, from.name);
       if (nap.kind === 'freeze') setTimeout(() => notifyPlayers(code, [from.id]), FREEZE_MS + 100);
       broadcast(code);
       return json(res, 200, { ok: true, nap });
@@ -1223,6 +1345,7 @@ const server = http.createServer(async (req, res) => {
       return fs.createReadStream(require.resolve('nosleep.js/dist/NoSleep.min.js')).pipe(res);
     }
     if (p === '/stats') return statsPage(req, res, url);
+    if (p === '/api/stats') return statsJSON(req, res, url);
     if (p === '/' || p === '/index.html') { countVisit(req, res, 'home'); return serveFile(res, 'index.html'); }
     if (/^\/host\/[A-Z0-9]+$/i.test(p)) { countVisit(req, res, 'tv'); return serveFile(res, 'host.html'); }
     if (/^\/print\/[A-Z0-9]+$/i.test(p)) return serveFile(res, 'print.html');
