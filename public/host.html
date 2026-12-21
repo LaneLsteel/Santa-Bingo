@@ -528,6 +528,7 @@
     </div>
 
     <div class="setpage" data-p="game">
+      <div class="mrow"><span>📋 “Review calls” each board gets per round:</span><select id="reviewsPer"><option value="0">None (reviews off)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="99">Unlimited</option></select></div>
       <div class="mrow"><span>📋 “Review calls” stays on screen for:</span><select id="reviewSecs"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option></select></div>
       <div class="vnote">Speed, Kids mode, One gift each and the Naughty Elf are right on the main screen.</div>
     </div>
@@ -1200,6 +1201,7 @@ function showGameSettings() {
   $('sugarSecs').value = String(st.sugarSecs);
   $('penaltyChk').checked = st.elfPenalties;
   $('reviewSecs').value = String(st.reviewSecs);
+  $('reviewsPer').value = String(st.reviews);
   document.querySelectorAll('#themes button').forEach(b => b.classList.toggle('on', b.dataset.th === st.theme));
   $('laughVol').value = Sound.laughVol;
   showRoastSettings();
@@ -1235,6 +1237,7 @@ $('autoSugarAt').onchange = () => saveSetting({ autoSugarAt: +$('autoSugarAt').v
 $('sugarSecs').onchange = () => saveSetting({ sugarSecs: +$('sugarSecs').value }, `🍭 Sugar rush now lasts ${$('sugarSecs').selectedOptions[0].text}`);
 $('penaltyChk').onchange = () => saveSetting({ elfPenalties: $('penaltyChk').checked });
 $('reviewSecs').onchange = () => saveSetting({ reviewSecs: +$('reviewSecs').value });
+$('reviewsPer').onchange = () => { const v = +$('reviewsPer').value; saveSetting({ reviews: v }, v === 0 ? '📋 Reviews are off (you can still use 📋 Show calls)' : v >= 99 ? '📋 Unlimited reviews' : `📋 ${v} review${v > 1 ? 's' : ''} per board each round`); };
 $('seasonPick').addEventListener('click', e => {
   const b = e.target.closest('button[data-se]'); if (!b) return;
   saveSetting({ season: b.dataset.se }); // every screen (this one too) switches when the update arrives

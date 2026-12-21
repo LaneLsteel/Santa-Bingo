@@ -517,8 +517,17 @@ const DEFAULT_SETTINGS = {
   stealFreeze: 0,       // a gift is safe after this many steals (0 = everything is on limits)
   noStealBack: false,   // can't steal right back the gift that was just stolen from you
   blackoutSteal: true,  // a blackout can steal any gift, even safe ones
+  reviews: 1,           // "Review calls" per board per round (0 = none, 99 = unlimited)
   season: 'auto',       // 'auto' (by today's date) or christmas / halloween / thanksgiving / valentine / stpatrick / easter / july4 / party
 };
+// how many "Review calls" this board has left this round (the elf can take them away for the round)
+function reviewsLeftOf(g, p) {
+  const limit = settingsOf(g).reviews;
+  if (p.noReview) return 0;
+  if (limit >= 99) return 99;
+  const used = p.reviewsUsed ?? (p.reviewsLeft === 0 ? 1 : 0); // games saved before this setting existed
+  return Math.max(0, limit - used);
+}
 // the sugar-rush elf goes wild on one board: marks and un-marks spaces at random speeds
 function startSugar(g, p, auto) {
   const code = g.code;
@@ -573,6 +582,7 @@ function cleanSettings(input, old) {
   for (const k of ['giftsOn', 'noStealBack', 'blackoutSteal']) if (typeof input[k] === 'boolean') s[k] = input[k];
   if (['choice', 'newOnly', 'stealOnly', 'pileFirst'].includes(input.giftRule)) s.giftRule = input.giftRule;
   if (input.pileSize != null && !isNaN(input.pileSize)) s.pileSize = num(input.pileSize, 0, 300);
+  if ([0, 1, 2, 3, 5, 99].includes(Number(input.reviews))) s.reviews = Number(input.reviews);
   if (input.season === 'auto' || SEASON_DATA.SEASONS[input.season]) s.season = input.season;
   if (input.stealFreeze != null && !isNaN(input.stealFreeze)) s.stealFreeze = num(input.stealFreeze, 0, 5);
   return s;
@@ -582,7 +592,7 @@ function elfNap(g, p) {
   const drawn = new Set(g.drawn);
   const soft = g.kids || !settingsOf(g).elfPenalties; // kids mode (or penalties switched off): only silly dares
   const kinds = soft ? ['dare'] : ['freeze', 'extra', 'erase', 'dare'];
-  if (!soft && (p.reviewsLeft ?? 1) > 0) kinds.push('noreview');
+  if (!soft && reviewsLeftOf(g, p) > 0) kinds.push('noreview');
   let kind = kinds[crypto.randomInt(kinds.length)];
   const unmarked = p.card.map((_, i) => i).filter(i => i !== FREE && !p.marks.includes(i));
   const marked = p.marks.filter(i => i !== FREE);
@@ -602,7 +612,7 @@ function elfNap(g, p) {
     idxs = pickN(good.length ? good : marked, 2);
     p.marks = p.marks.filter(i => !idxs.includes(i));
     text = `Before climbing back on the shelf, the elf rubbed out ${idxs.length} of your marks! 🧽 Find ${idxs.length > 1 ? 'them' : 'it'} again!`;
-  } else if (kind === 'noreview') { p.reviewsLeft = 0; text = 'The elf took your Review button up to the shelf with him. No review for you this round! 📋📚'; }
+  } else if (kind === 'noreview') { p.noReview = true; text = 'The elf took your Review button up to the shelf with him. No review for you this round! 📋📚'; }
   else { const list = soft && g.kids ? KID_DARES : g.kids ? KID_DARES : ELF_DARES; dare = list[crypto.randomInt(list.length)]; text = `The elf only goes back on the shelf if you do this: ${dare}`; }
   p.elfNaps = (p.elfNaps || 0) + 1;
   g.elf = { on: true, holder: null, sleeping: true, event: null, nap: { id: id(10), to: p.id, name: p.name, kind, text, dare, idxs, at: Date.now() } };
@@ -701,7 +711,7 @@ function playerView(g, pid) {
       ask: c && c.yelled === null ? { claimId: c.claimId, name: c.name } : null,
     } : null,
     berserk: g.berserk && g.berserk.until > Date.now() ? { id: g.berserk.id, isMe: g.berserk.pid === pid, name: g.berserk.name, left: g.berserk.until - Date.now() } : null,
-    me: { id: p.id, name: p.name, card: p.card, marks: p.marks, gifts: p.gifts || 0, blackout: !!p.blackout, pendingClaim: !!p.pendingClaim, falseClaims: p.falseClaims || 0, reviewsLeft: p.reviewsLeft ?? 1, notice: p.notice || null, frozenLeft: Math.max(0, (p.frozenUntil || 0) - Date.now()), photoV: p.photoV || 0, doodles: p.doodles || [] },
+    me: { id: p.id, name: p.name, card: p.card, marks: p.marks, gifts: p.gifts || 0, blackout: !!p.blackout, pendingClaim: !!p.pendingClaim, falseClaims: p.falseClaims || 0, reviewsLeft: reviewsLeftOf(g, p), reviewsLimit: settingsOf(g).reviews, notice: p.notice || null, frozenLeft: Math.max(0, (p.frozenUntil || 0) - Date.now()), photoV: p.photoV || 0, doodles: p.doodles || [] },
     claim: c ? {
       claimId: c.claimId, name: c.name, isMe: c.playerId === pid, revealed: c.revealed, yelled: c.yelled,
       verdict: c.revealed ? c.verdict : null, roast: c.revealed && c.wrong ? c.roast : null, wrong: c.revealed ? c.wrong : null, gift: c.revealed ? c.gift : null,
@@ -1024,11 +1034,11 @@ const routes = {
     const { code, playerId } = await readBody(req);
     const g = G(code); const p = P(g, playerId);
     if (!p) return json(res, 404, { error: 'Not in game' });
-    const left = p.reviewsLeft ?? 1;
-    if (left <= 0) return json(res, 409, { error: 'You already used your review!' });
+    const left = reviewsLeftOf(g, p);
+    if (left <= 0) return json(res, 409, { error: settingsOf(g).reviews === 0 && !p.noReview ? 'Reviews are turned off for this game.' : 'You already used your review' + (settingsOf(g).reviews > 1 ? 's' : '') + '!' });
     if (g.claims.length) return json(res, 409, { error: 'Wait — someone is getting checked!' });
     if (g.review) return json(res, 409, { error: 'A review is already on the big screen!' });
-    p.reviewsLeft = left - 1;
+    p.reviewsUsed = (p.reviewsUsed ?? (p.reviewsLeft === 0 ? 1 : 0)) + 1; delete p.reviewsLeft;
     tally(g, 'reviews', 1, p.name);
     const REVIEW_MS = settingsOf(g).reviewSecs * 1000;
     g.review = { name: p.name, at: Date.now(), until: Date.now() + REVIEW_MS };
@@ -1267,7 +1277,8 @@ const routes = {
     g.drawn = []; g.current = null; g.claims = []; g.review = null; g.pattern = PATTERNS[pattern] ? pattern : 'line'; g.round = (g.round || 1) + 1; g.reviewsLeft = 2;
     tally(g, 'rounds');
     for (const p of Object.values(g.players)) {
-      Object.assign(p, { card: p.paper ? p.card : newCard(), marks: [FREE], usedLines: [], blackout: false, pendingClaim: false, reviewsLeft: 1 }); // paper boards keep their printed card
+      Object.assign(p, { card: p.paper ? p.card : newCard(), marks: [FREE], usedLines: [], blackout: false, pendingClaim: false, reviewsUsed: 0, noReview: false });
+      delete p.reviewsLeft;
       if (!keepGifts) { p.gifts = 0; p.falseClaims = 0; p.forfeits = 0; }
     }
     broadcast(code);

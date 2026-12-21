@@ -529,7 +529,7 @@ function render(s) {
   // review button
   const rb = $('reviewBtn');
   rb.disabled = me.reviewsLeft <= 0 || !s.drawnCount || !!s.review || !!c;
-  rb.textContent = me.reviewsLeft > 0 ? `📋 Review calls (${me.reviewsLeft} left)` : '📋 Review used up';
+  rb.textContent = me.reviewsLimit === 0 && me.reviewsLeft <= 0 ? '📋 No reviews this game' : me.reviewsLeft >= 99 ? '📋 Review calls' : me.reviewsLeft > 0 ? `📋 Review calls (${me.reviewsLeft} left)` : me.reviewsLimit > 1 ? '📋 Reviews used up' : '📋 Review used up';
 
   // told the game master didn't hear a yell
   if (me.notice && !seenResults.has(me.notice.id)) {
@@ -752,7 +752,9 @@ $('elfTargets').addEventListener('click', async e => {
 });
 
 $('reviewBtn').onclick = async () => {
-  if (!confirm(`You only get 1 review this round. Pause the game and put every called number on the big screen for ${(state && state.reviewSecs) || 15} seconds?`)) return;
+  const rl = state && state.me ? state.me.reviewsLeft : 1;
+  const howMany = rl >= 99 ? 'You can review as often as you like.' : rl === 1 ? 'This is your last review this round.' : `You have ${rl} reviews left this round.`;
+  if (!confirm(`${howMany} Pause the game and put every called number on the big screen for ${(state && state.reviewSecs) || 15} seconds?`)) return;
   try { await api('/api/review', { code: CODE, playerId }); }
   catch (err) { toast(err.message); }
 };

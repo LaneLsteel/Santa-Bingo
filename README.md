@@ -102,7 +102,8 @@ guests join by scanning a QR code with their phones.
   - **🤦 Insults:** 😏 Classic roasts or 🔥 Adult roast (18+, the heat is turnt up; asks for a birthday first; Kids mode always keeps it
     kid-friendly). Type your own insults (one per line, `{name}` = their name); yours are used first, or tick
     **Only use my insults**.
-  - **🎮 Game:** how long Review calls stays open.
+  - **🎮 Game:** how many Review calls each board gets per round (none, 1, 2, 3, 5 or unlimited; the elf can still
+    take one away for the round) and how long a review stays open.
   - **🎨 Look:** the **season** and the colors. 🗓️ Automatic (default) dresses the game up for whatever holiday is
     coming, by today's date (Central time): 🎅 SANTA Bingo (day after Thanksgiving – Jan 6), 🎃 SPOOK Bingo (October),
     🥧 FEAST Bingo (Nov 1 – Thanksgiving), 💝 HEART Bingo (Feb 1–14), 🌈 LUCKY Bingo (Mar 1–17), 🐣 BUNNY Bingo
