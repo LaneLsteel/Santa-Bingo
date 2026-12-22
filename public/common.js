@@ -201,8 +201,11 @@ const Rec = {
     const same = this.find(this.norm(t)); if (same && !same.first) return [same];
     const people = this.names().filter(n => n && t.includes(n)).sort((a, b) => b.length - a.length);
     for (const n of people) {
-      const k = this.norm(t.split(n).join('{name}')), who = this.name(n), named = who && this.find(k + '+'); if (named) return [...who, named];
-      const any = this.find(k); if (any) return any.first && who ? [...who, any] : [any];
+      const w = t.split(n), who = this.name(n), ways = [w.join('{name}'), ...w.slice(1).map((_, i) => w.slice(0, i + 1).join(n) + '{name}' + w.slice(i + 1).join(n))]; // (somebody will sign up as "Santa")
+      for (const x of ways) {
+        const k = this.norm(x), named = who && this.find(k + '+'); if (named) return [...who, named];
+        const any = this.find(k); if (any) return any.first && who ? [...who, any] : [any];
+      }
     }
     return people.includes(t) ? this.name(t) : same ? [same] : null;
   },

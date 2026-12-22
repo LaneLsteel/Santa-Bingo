@@ -779,7 +779,7 @@ function serveFile(res, file) {
   if (!full.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   fs.readFile(full, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': /[\\/]voice[\\/].*\.bin$/.test(full) ? 'public, max-age=31536000, immutable' : 'no-store' });
     res.end(data);
   });
 }

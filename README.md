@@ -151,3 +151,11 @@ If a list ever runs dry, mix-and-match insults and names take over, and those do
 
 The elf's giggles (`public/laugh`) are cut from "Child Laughing (wav file)" by OBXJohn, https://freesound.org/people/OBXJohn/sounds/242932/
 (CC BY), and "Young girl laughing uncontrollably" by caculo, https://freesound.org/people/caculo/sounds/164243/ (CC0).
+
+## The caller's voice
+
+`public/voice` holds two recorded callers. Holly has everything: calls, announcements, insults and about 560 first names. Nick has the
+calls, announcements and names, and Holly says the rest. They were made with Kokoro (Apache 2.0, https://github.com/hexgrad/kokoro), a
+speech model, so they are lifelike but not recordings of a real person. `Rec` in `public/common.js` matches each line to its clip. A line
+with no clip (such as a host's own insults) is read only if the browser has a natural voice; otherwise it's just shown on the screen.
+After changing what the caller says, run `src/voice/script.js`, `rec.py` and `pack.py` again (they work in `/tmp/tts`).
