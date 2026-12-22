@@ -54,14 +54,18 @@ class Actor {
 function draw(a, dt) {
   const r = a.el.getBoundingClientRect ? { w: a.el.clientWidth, h: a.el.clientHeight } : { w: 0, h: 0 };
   if (!r.w || !r.h) { a.frame(dt); return; }
-  const dpr = Math.min(quality >= 2 ? 2 : 1.25, window.devicePixelRatio || 1), W = Math.min(1100, Math.round(r.w * dpr)), H = Math.min(1100, Math.round(r.h * dpr));
+  // sharp, but never more pixels than he needs (and never stretched)
+  const dpr = Math.min(quality >= 2 ? 2 : 1.25, window.devicePixelRatio || 1, (quality >= 2 ? 760 : 480) / Math.max(r.w, r.h)), W = Math.max(1, Math.round(r.w * dpr)), H = Math.max(1, Math.round(r.h * dpr));
+  a.W = W; a.H = H;
   if (a.el.width !== W || a.el.height !== H) { a.el.width = W; a.el.height = H; }
   const [p, d] = a.frame(dt), cam = model.camera, v = a.view;
   if (a.ballText) model.setBall(...a.ballText);
   model.apply(p, a.st, d); model.hold(Object.assign({}, a.props, a.extra, a.clip === 'grab' && a.t < 0.6 ? { R: null } : null), a.t);
   const dist = v.h / 2 / Math.tan((cam.fov * Math.PI) / 360); cam.aspect = W / H;
   cam.position.set(v.x || 0, v.y + Math.sin(v.tilt) * dist, Math.cos(v.tilt) * dist); cam.lookAt(v.x || 0, v.y, 0); cam.updateProjectionMatrix();
-  const g = gl.domElement; if (g.width < W || g.height < H) gl.setSize(Math.max(g.width, W), Math.max(g.height, H), false);
+  // the shared drawing surface is only as big as the biggest elf on screen: a big one costs every frame, even when he's small
+  let mw = 0, mh = 0; for (const q of actors) if (q === a || q.el.isConnected) { mw = Math.max(mw, q.W || 0); mh = Math.max(mh, q.H || 0); }
+  const g = gl.domElement; if (g.width !== mw || g.height !== mh) gl.setSize(mw, mh, false);
   gl.shadowMap.enabled = quality >= 1; model.key.castShadow = quality >= 1;
   gl.setViewport(0, 0, W, H); gl.setScissor(0, 0, W, H); gl.setScissorTest(true); gl.clear(); gl.render(model.scene, cam);
   a.ctx.clearRect(0, 0, W, H); a.ctx.drawImage(g, 0, g.height - H, W, H, 0, 0, W, H);

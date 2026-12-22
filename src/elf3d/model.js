@@ -134,8 +134,8 @@ export class ElfModel {
     const s = this.scene;
     s.add(new HemisphereLight('#fff3e0', '#a0787a', 1.75));
     const key = this.key = new DirectionalLight('#fff0d2', 2.7); key.position.set(-2.4, 5.2, 4.6); key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 2.6, bottom: -2.2, near: 1, far: 14 });
-    key.shadow.radius = 5; key.shadow.bias = -0.0008; key.shadow.normalBias = 0.03; key.shadow.intensity = 0.6;
+    key.shadow.mapSize.set(640, 640); Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 2.6, bottom: -2.2, near: 1, far: 14 });
+    key.shadow.radius = 3.5; key.shadow.bias = -0.0008; key.shadow.normalBias = 0.03; key.shadow.intensity = 0.6;
     key.target.position.set(0, 1.1, 0); s.add(key, key.target);
     const rim = new DirectionalLight('#8fd0ff', 1.5); rim.position.set(3.5, 3, -4); s.add(rim);
   }
