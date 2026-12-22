@@ -8,7 +8,7 @@ const ICONS = [
   ['👑', 'crown'], ['📣', 'megaphone'], ['📸', 'camera'], ['🎵', 'note'], ['✏', 'pencil'], ['🧊', 'ice'], ['🔒', 'lock'], ['📱', 'phone'], ['👀', 'eyes'], ['🎲', 'die'],
   ['🔊', 'speaker'], ['🎮', 'gamepad'], ['🍬', 'candy'], ['🎉', 'popper'], ['💥', 'boom'], ['👆', 'point'], ['👇', 'point:down'], ['✅', 'check'], ['🎱', 'ball'], ['🏓', 'paddle'],
   ['⭕', 'ring'], ['🔔', 'bigbell'], ['📦', 'box'], ['🎨', 'palette'], ['🔍', 'glass'], ['⏳', 'hourglass'], ['📊', 'chart'],
-  ['🎅', '@santa:wave:0.3'], ['🧝', '@elf:idle:0.5'], ['😈', '@elf:sugar:0.3'], ['😏', '@elf:shh:1.3'], ['🤦', '@elf:sad:0.5'], ['😂', '@elf:laugh:0.7'], ['🤔', '@elf:think:0.4'], ['💤', '@elf:crash:3'],
+  ['🎅', '@santa:wave:0.3'], ['🧝', '@elf:idle:0.5'], ['😈', '@elf:idle:4.8'], ['😏', '@elf:shh:1.3'], ['🤦', '@elf:sad:0.5'], ['😂', '@elf:laugh:0.7'], ['🤔', '@elf:think:0.4'], ['💤', '@elf:crash:3'],
 ];
 (async () => {
   const S = 160, N = 8, b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -21,8 +21,8 @@ const ICONS = [
       const X = (i % N) * S, Y = Math.floor(i / N) * S;
       if (k[0] === '@') { // a character's head
         const [who, clip, t] = k.slice(1).split(':'), d = document.createElement('div'); d.style.cssText = `position:fixed;left:0;top:0;width:${S * R}px;height:${S * R}px`; document.body.appendChild(d);
-        const a = Elf3D.actor({ who, clip, props: {}, view: { h: who === 'santa' ? 1.95 : 1.85, y: who === 'santa' ? 1.86 : 1.92, tilt: 0.06 } }); a.props = null; Elf3D._pause(); a.el.style.cssText = 'width:100%;height:100%'; d.appendChild(a.el); a.st = {};
-        const P = Object.assign; if (clip === 'sugar' || clip === 'crash') a.view.y = clip === 'crash' ? 1.35 : 2.2; Elf3D.still(a, +t); x.drawImage(a.el, X, Y, S, S); a.stop(); d.remove(); return;
+        const a = Elf3D.actor({ who, clip, props: {}, view: { h: who === 'santa' ? 1.95 : 1.8, y: who === 'santa' ? 1.86 : 1.78, tilt: 0.05 } }); a.props = null; Elf3D._pause(); a.el.style.cssText = 'width:100%;height:100%'; d.appendChild(a.el); a.st = {};
+        const P = Object.assign; if (clip === 'crash') a.view.y = 1.25; Elf3D.still(a, +t); x.drawImage(a.el, X, Y, S, S); a.stop(); d.remove(); return;
       }
       const [n, mod] = k.split(':'), g = THINGS[n](), cam = m.camera.clone(), vis = m.scene.children.map(c => [c, c.visible]);
       m.scene.children.forEach(c => { if (!c.isLight) c.visible = false; }); m.key.castShadow = false; g.rotation.set(0.16, mod ? 0 : -0.32, mod === 'down' ? Math.PI : 0); g.position.y = 1.1; m.scene.add(g);

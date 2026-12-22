@@ -4,7 +4,7 @@
 import { ElfModel, makeRenderer, lerp, clamp } from './model.js';
 import { CLIPS, REST, LENGTH, PROPS } from './clips.js';
 import { THINGS } from './things.js';
-import { Raycaster, Vector2, Vector3 } from 'three';
+import { BackSide, Mesh, MeshBasicMaterial, PMREMGenerator, Raycaster, Scene, SphereGeometry, BoxGeometry, Color, Vector2, Vector3 } from 'three';
 
 const models = {}, ray = new Raycaster(), P2 = new Vector2(), P3 = new Vector3();
 let gl = null, broken = false, raf = 0, last = 0, slow = 0, frames = 0, quality = 2;
@@ -19,13 +19,23 @@ function boot() {
   } catch (e) { broken = true; }
   return !broken;
 }
-function modelOf(who) { const m = models[who] || (models[who] = new ElfModel(who)); m.things = THINGS; return m; }
+// a soft studio around him (big window lights), so eyes, buttons and skin have something to catch
+let studio = null;
+function surroundings() {
+  if (studio) return studio; const s = new Scene(), M = (c, k = 1) => { const m = new MeshBasicMaterial({ color: new Color(c).multiplyScalar(k), side: BackSide }); return m; };
+  s.add(new Mesh(new SphereGeometry(20, 24, 16), M('#c9b8a6', 0.55))); const panel = (x, y, z, w, h, c, k) => { const m = new Mesh(new BoxGeometry(w, h, 0.2), new MeshBasicMaterial({ color: new Color(c).multiplyScalar(k) })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+  panel(-7, 8, 8, 9, 7, '#fff2dc', 5); panel(9, 4, 5, 4, 9, '#cfe6ff', 2.2); panel(0, 12, -3, 14, 6, '#ffffff', 2.2); panel(0, -10, 0, 22, 22, '#8a5f4a', 0.5);
+  const g = new PMREMGenerator(gl); studio = g.fromScene(s, 0.03).texture; g.dispose(); return studio;
+}
+function modelOf(who) { let m = models[who]; if (!m) { m = models[who] = new ElfModel(who); m.scene.environment = surroundings(); m.scene.environmentIntensity = 0.55; } m.things = THINGS; return m; }
 function poseOf(clip, t, a) {
   const o = CLIPS[clip](t, a), p = Object.assign({}, REST, o);
   if (o.FR) [p.fz, p.fy, p.fp] = o.FR; if (o.FRx != null) p.fx = o.FRx; if (o.FRt != null) p.ft = o.FRt;
   return p;
 }
 
+// how quickly each part catches up (higher = snappier)
+const SPRING = { hp: 17, hr: 13, ht: 16, br: 19, bt: 19, bp: 22, Lx: 24, Ly: 24, Lz: 24, Rx: 24, Ry: 24, Rz: 24, Lrx: 15, Lry: 15, Lrz: 15, Rrx: 15, Rry: 15, Rrz: 15, ear: 12, by: 22, ba: 22, ms: 24, mw: 24 };
 class Actor {
   constructor(o) {
     this.who = o.who || 'elf'; this.dir = null; this.target = null; this.vx = 0;
@@ -58,6 +68,10 @@ class Actor {
       const { x, y } = this.dir, k = x > 0 ? 'L' : 'R', n = Math.hypot(x, y) || 1, dx = x / n, dy = y / n; p[k + 'x'] = dx * 0.72 + (x > 0 ? 0.12 : -0.12); p[k + 'y'] = 0.5 + dy * 0.62; p[k + 'z'] = 0.42; p[k + 'c'] = 1; p[k + 'pt'] = 1; p[k + 'e'] = 0; p[k + 'rx'] = p[k + 'ry'] = p[k + 'rz'] = 0; p.ht += dx * 0.28; p.hp -= dy * 0.16; p.ex = dx * 0.55 * (Math.sin(this.t * 1.7) > -0.2 ? 1 : 0); p.ey = dy * 0.4; p.br -= dx * 0.07; }
     if (this.from) { this.fade = Math.min(1, this.fade + dt / this.fadeSecs); const k = this.fade * this.fade * (3 - 2 * this.fade), q = {}; for (const n of KEYS) q[n] = lerp(this.from[n], p[n], k); p = q; if (this.fade >= 1) this.from = null; }
     this.pose = Object.assign({}, p); this.turnNow += (this.turnTo - this.turnNow) * Math.min(1, dt * 11);
+    if (!this.sp || dt > 0.2) this.sp = {}; const sp = this.sp, tight = this.clip === 'stamp' || this.clip === 'grab' || this.clip === 'sugar';
+    for (const n in SPRING) { const k = SPRING[n] * (tight ? 1.9 : 1), q = sp[n] || (sp[n] = [p[n], 0]), steps = Math.max(1, Math.ceil(dt / 0.012)), h = dt / steps; for (let i = 0; i < steps; i++) { q[1] += ((p[n] - q[0]) * k * k - q[1] * 2 * 0.62 * k) * h; q[0] += q[1] * h; } p[n] = q[0]; }
+    // little eye darts, the way real eyes never quite hold still
+    const n2 = Math.floor(this.t * 1.3); p.ex += 0.09 * Math.sin(n2 * 12.9); p.ey += 0.05 * Math.sin(n2 * 7.7);
     const w = Object.assign({}, p, { ry: p.ry + this.turnNow }); return [w, dt];
   }
 }
