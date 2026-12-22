@@ -8,6 +8,7 @@
 <style>
   main { position: relative; z-index: 1; max-width: 820px; margin: 0 auto; padding: 40px 20px; }
   h1 { font-family: var(--title); font-size: clamp(56px, 10vw, 110px); margin: 0; text-align: center; line-height: 1; text-shadow: 0 6px 0 rgba(0,0,0,.3); }
+  .hosts { display: flex; justify-content: center; height: 210px; margin-top: -20px; } .hosts:empty { display: none; } .hosts div { margin: 0 -16px; }
   .sub { text-align: center; opacity: .85; font-size: 20px; margin: 6px 0 30px; }
   .create { display: flex; gap: 12px; padding: 18px; }
   .create input { flex: 1; }
@@ -32,6 +33,7 @@
 </head>
 <body>
 <main>
+  <div class="hosts" id="hosts"></div>
   <h1 id="logo"></h1>
   <div class="sub">🎅 The festive bingo for your white elephant gift exchange 🎁</div>
 
@@ -68,6 +70,8 @@
 </div>
 <script src="/seasons.js"></script>
 <script src="/common.js"></script>
+<script src="/doodles.js"></script>
+<script src="/elf.js"></script>
 <script>
   makeSnow();
   document.getElementById('logo').innerHTML = santaLettersHTML() + ' <span style="color:white">Bingo</span>';
@@ -117,6 +121,11 @@
   };
   load();
   setInterval(load, 5000);
+  // the two hosts
+  ElfShow.load().then(ok => {
+    if (!ok) return; const h = document.getElementById('hosts'); h.innerHTML = '<div></div><div></div>';
+    ElfShow.put(h.children[0], 'wave', { who: 'santa', w: 215, view: { h: 3.6, y: 1.48 } }); const e = ElfShow.put(h.children[1], 'idle', { w: 190, view: { h: 3.6, y: 1.48 } }); if (e) e.turn(-0.25, true);
+  });
 </script>
 </body>
 </html>

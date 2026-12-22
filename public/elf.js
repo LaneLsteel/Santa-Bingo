@@ -67,7 +67,7 @@ function elfLetter(ev, myName) {
 // The cartoon elf (public/elf3d.js) loads quietly in the background. Until it's ready, or on a phone that can't do 3D,
 // or in seasons with another mascot, everything falls back to the emoji.
 const ElfShow = {
-  loading: null,
+  loading: null, cast: new Set(),
   get wanted() { return typeof Season === 'undefined' || Season.key === 'christmas'; },
   get ready() { return this.wanted && !!window.Elf3D && window.Elf3D.ok; },
   load() {
@@ -81,15 +81,18 @@ const ElfShow = {
     })());
   },
   // swap the emoji inside el for the elf doing `clip`. Returns the actor, or null (the emoji stays).
-  put(el, clip, { w = 180, h = w, view, turn, cls } = {}) {
+  put(el, clip, { w = 180, h = w, view, turn, cls, who = 'elf', hold, keep } = {}) {
     if (!el || !this.ready) return null;
-    const old = el.innerHTML, a = Elf3D.actor({ clip, view, turn, onlost: () => { if (a && el.contains(a.el)) el.innerHTML = old; } });
+    const old = el.innerHTML, a = Elf3D.actor({ clip, view, turn, who, props: hold ? { R: hold } : null, onlost: () => { if (a && el.contains(a.el)) el.innerHTML = old; } });
     if (!a) return null;
     const size = x => typeof x === 'number' ? x + 'px' : x;
     a.el.style.cssText = `width:${size(w)};height:${size(h)};display:inline-block;vertical-align:bottom`; if (cls) a.el.classList.add(cls);
-    el.textContent = ''; el.appendChild(a.el); return a;
+    this.cast.forEach(x => { if (x.dead) this.cast.delete(x); }); this.cast.add(a);
+    if (!keep) el.textContent = ''; el.appendChild(a.el); return a;
   },
 };
+// put a character in as soon as the 3D is ready (the emoji shows until then); `still()` says whether it's still wanted
+function elfWhenReady(el, clip, opts, still = () => true) { let a = ElfShow.put(el, clip, opts); if (!a) ElfShow.load().then(ok => { if (ok && el && el.isConnected && still()) a = ElfShow.put(el, clip, opts); }); return { stop: () => a && a.stop(), get actor() { return a; } }; }
 const ELF_BALL = ['#d8262c', '#2f9e44', '#2563c9', '#e0901a', '#8b2fa8'];
 
 // the full act on a phone: tiptoe in, "shhh", dart around, do the deed, laugh about it, leg it

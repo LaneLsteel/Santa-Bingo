@@ -74,6 +74,8 @@
   /* walkthrough extras */
   .tour-prog { height: 5px; background: #e9e2cf; border-radius: 99px; overflow: hidden; margin: 0 0 10px; }
   .tour-prog i { display: block; height: 100%; width: 0; background: var(--gold); }
+  .tour-emoji:has(canvas) { float: left; width: 118px; height: 150px; margin: -26px 4px -4px -14px !important; } .tour-emoji canvas { max-width: none; }
+  .tour-bubble:has(.tour-emoji canvas) { text-align: left; } .tour-bubble:has(.tour-emoji canvas) .tour-title { padding-top: 20px; } .tour-bubble .tour-prog, .tour-dots { clear: both; }
   .tour-btns .tour-back, .tour-btns .tour-pause { flex: 0 0 56px; }
   /* waiting room + mini games */
   #waitRoom { display: none; margin: 0 0 12px; padding: 12px; border-radius: 16px; background: rgba(0,0,0,.22); text-align: center; }
@@ -85,10 +87,10 @@
   #mgModal h2 { font-size: 30px; margin: 2px 0; }
   #mgHelp { font-weight: 700; font-size: 14px; margin-bottom: 8px; }
   #mgArea { display: flex; justify-content: center; touch-action: none; }
-  #mgArea canvas { border-radius: 14px; border: 4px solid var(--gold); touch-action: none; }
+  #mgArea canvas { touch-action: none; }
   #mgStatus { font-weight: 900; font-size: 18px; margin: 10px 0 6px; min-height: 26px; }
   #mgStatus .btn { margin-left: 6px; }
-  .ttt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(80vw, 330px); }
+  .ttt { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(80vw, 330px); }
   .ttt button { aspect-ratio: 1; font-size: 52px; border-radius: 16px; border: 4px solid #1f7a3f; background: #f1ece0; cursor: pointer; }
   .ttt button.win { background: var(--gold); }
   /* master phone */
@@ -145,8 +147,16 @@
   #freeze b { font-size: 56px; }
   #patLine.flash { animation: patflash .5s ease-in-out 3; }
   @keyframes patflash { 50% { background: var(--gold); color: #222; transform: scale(1.06); } }
+  .mgpong, .mgttt { position: relative; margin: 0 auto; } .mgpong canvas#mgCanvas { position: absolute; left: 0; border-radius: 16px; box-shadow: 0 0 0 5px #fff, 0 8px 18px rgba(0,0,0,.35); }
+  .mgelf { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 3; } .mgelf.flat { font-size: 40px; line-height: 1; }
+  .mgpong .mgelf { z-index: 1; } .mgpong canvas#mgCanvas { z-index: 0; }
+  .mgttt { padding-top: 104px; } .mgttt.flat { padding-top: 0; } .mgttt.thud { animation: thud .2s; } @keyframes thud { 40% { transform: translateY(5px); } }
+  .ttt button.in x-i { animation: markIn .3s cubic-bezier(.2,1.7,.4,1); } @keyframes markIn { from { transform: scale(0) rotate(-40deg); } }
   .elfact { position: fixed; left: 0; top: 0; z-index: 70; pointer-events: none; will-change: transform; filter: drop-shadow(0 5px 5px rgba(0,0,0,.35)); }
   canvas.elf3d { max-width: 100%; }
+  #joinHost { display: flex; justify-content: center; align-items: flex-end; height: 168px; margin: 4px 0 -6px; } #joinHost:empty { display: none; }
+  #joinHost div { margin: 0 -14px; }
+  #resEmoji:has(canvas) { margin: -8px 0 -6px; }
   #elfModal .elfhead:has(canvas) { margin: -6px 0 -14px; }
   #card .cell.elfwiggle { animation: elfshake .1s linear infinite; }
   .elfpuff { position: fixed; z-index: 71; font-size: 40px; pointer-events: none; animation: puff .9s ease-out forwards; }
@@ -198,6 +208,7 @@
 <!-- join -->
 <div class="screen" id="joinScreen">
   <h1 id="logo"></h1>
+  <div id="joinHost"></div>
   <div class="lead" id="joinLead">Type your name to get your board!</div>
   <form class="panel" id="joinForm">
     <input type="text" id="nameInput" placeholder="Your name" maxlength="20" autocomplete="off" autocapitalize="words">
@@ -295,6 +306,7 @@
 
 <script src="/seasons.js"></script>
 <script src="/common.js"></script>
+<script src="/doodles.js"></script>
 <script src="/nosleep.js"></script>
 <script src="/elf.js"></script>
 <script src="/tour.js"></script>
@@ -656,7 +668,11 @@ function showSugarBar() {
     : `🍭 The sugar-rush elf is going wild on ${esc(b.name)}'s board! (${left}s)`;
 }
 setInterval(showSugarBar, 500);
-setTimeout(() => ElfShow.load(), 1500); // get the animated elf ready in the background
+// the two hosts meet everybody at the door
+ElfShow.load().then(ok => {
+  const j = $('joinHost'); if (!ok || !j || !j.offsetParent && !$('joinScreen').classList.contains('show')) return;
+  j.innerHTML = '<div></div><div></div>'; ElfShow.put(j.children[0], 'wave', { who: 'santa', w: 172, view: { h: 3.6, y: 1.48 } }); const e = ElfShow.put(j.children[1], 'idle', { w: 150, view: { h: 3.6, y: 1.48 } }); if (e) e.turn(-0.25, true);
+});
 
 function showResult(c) {
   const kids = state && state.kids;
@@ -689,6 +705,9 @@ function showResult(c) {
     $('resTitle').textContent = c.wrong ? 'FALSE BINGO!' : 'Not a bingo yet!';
     $('resText').textContent = c.wrong ? (c.roast || "How embarrassing, you don't know how to read!") : `You don’t have a full ${state.pattern.name} yet. Keep going!`;
   }
+  // Santa hands out the good news; the elf enjoys the bad news
+  const act = c.verdict === 'forfeit' ? ['shout', { who: 'santa' }] : c.verdict === 'false' ? (kids ? ['wave', { who: 'santa' }] : c.wrong ? ['laugh', {}] : ['shh', {}]) : ['cheer', { who: 'santa', hold: c.gift && c.gift.kind === 'none' ? 'trophy' : 'gift' }];
+  ElfShow.put($('resEmoji'), act[0], { w: 220, h: 200, view: { h: 3.75, y: 1.58 }, ...act[1] });
   if (navigator.vibrate) navigator.vibrate(c.verdict === 'false' ? [300, 100, 300] : [100, 60, 100, 60, 300]);
   $('resultModal').classList.add('show');
 }

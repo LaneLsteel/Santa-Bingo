@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meet the Naughty Elf</title>
+<title>Meet the cast</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body { display: flex; flex-direction: column; align-items: center; font-family: 'Nunito', system-ui, sans-serif; color: #fff; overflow: hidden; background: radial-gradient(90vw 60vh at 50% 78%, #3fae62 0%, transparent 70%), linear-gradient(#1c6b48, #0b3d2e); }
-  h1 { margin: 14px 0 0; font-size: 26px; font-weight: 900; text-shadow: 0 3px 0 rgba(0,0,0,.3); }
+  h1 { margin: 14px 0 0; display: flex; gap: 8px; } h1 button { font: inherit; font-size: 20px; font-weight: 900; color: #fff; background: rgba(0,0,0,.25); border: 0; border-radius: 99px; padding: 8px 18px; cursor: pointer; } h1 button.on { background: #fff; color: #1c6b48; }
   #stage { flex: 1; min-height: 0; width: 100%; position: relative; touch-action: none; cursor: grab; }
   #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   #moves { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 10px 12px calc(16px + env(safe-area-inset-bottom)); max-width: 820px; }
@@ -18,22 +18,23 @@
 </style>
 </head>
 <body>
-<h1>The Naughty Elf</h1>
-<p id="tip">Tap a move. Drag him to turn him around.</p>
+<h1 id="who"><button data-w="elf" class="on">The Naughty Elf</button><button data-w="santa">Santa</button></h1>
+<p id="tip">Tap a move. Drag to turn him around.</p>
 <div id="stage"></div>
 <div id="moves"></div>
 <script>
-const MOVES = [['idle', '😏 Up to no good'], ['sneak', '🤫 Sneak'], ['shh', '☝️ Shhh'], ['run', '🏃 Run'], ['grab', '🎱 Steal a ball'], ['cheer', '🙌 Got it!'], ['stamp', '🔴 Stamp'], ['laugh', '😂 Laugh'], ['draw', '✏️ Scribble'], ['talk', '💬 Talk'], ['wave', '👋 Wave'], ['sugar', '🍭 Sugar rush'], ['crash', '💥 Crash'], ['shelf', '📚 On the shelf']];
+const MOVES = [['idle', '😏 Up to no good'], ['sneak', '🤫 Sneak'], ['shh', '☝️ Shhh'], ['run', '🏃 Run'], ['grab', '🎱 Steal a ball'], ['cheer', '🙌 Got it!'], ['stamp', '🔴 Stamp'], ['laugh', '😂 Laugh'], ['draw', '✏️ Scribble'], ['talk', '💬 Talk'], ['wave', '👋 Wave'], ['sugar', '🍭 Sugar rush'], ['crash', '💥 Crash'], ['shelf', '📚 On the shelf'], ['present', '👐 Ta-da!'], ['show', '🎁 Show a gift'], ['shout', '📣 Yell'], ['think', '🤔 Think'], ['sad', '😞 Aw, man']];
 window.onElf3D = E => {
   const st = document.getElementById('stage');
   if (!E.ok) { document.getElementById('tip').textContent = 'This device can’t show the 3D elf. The game uses the picture instead.'; return; }
-  const a = E.actor({ clip: 'wave', view: { h: 3.9, y: 1.42 } }); st.appendChild(a.el); a.ball('N42', '#2563c9');
+  let a; const cast = who => { if (a) a.stop(); a = E.actor({ who, clip: 'wave', view: { h: 3.9, y: 1.45 } }); st.appendChild(a.el); a.ball('N42', '#2563c9'); }; cast('elf');
+  document.getElementById('who').onclick = e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#who button').forEach(x => x.classList.toggle('on', x === b)); cast(b.dataset.w); pick('wave'); };
   const box = document.getElementById('moves');
   box.innerHTML = MOVES.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('');
   const pick = k => {
     box.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
     a.turn(k === 'sneak' || k === 'run' ? 0.95 : 0);
-    a.play(k, { props: k === 'cheer' ? { R: 'ball' } : undefined, then: k === 'grab' ? () => a.play('cheer', { props: { R: 'ball' } }) : k === 'stamp' ? 'laugh' : null });
+    a.play(k, { props: k === 'cheer' ? { R: 'ball' } : k === 'show' ? { R: 'gift' } : undefined, then: k === 'grab' ? () => a.play('cheer', { props: { R: 'ball' } }) : k === 'stamp' ? 'laugh' : null });
   };
   box.onclick = e => { const b = e.target.closest('button'); if (b) pick(b.dataset.k); };
   let down = null;

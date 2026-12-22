@@ -3,27 +3,32 @@
 // One 3D model and one WebGL context are shared; each actor is a plain canvas that gets a copy of its own pose.
 import { ElfModel, makeRenderer, lerp, clamp } from './model.js';
 import { CLIPS, REST, LENGTH, PROPS } from './clips.js';
+import { THINGS } from './things.js';
+import { Raycaster, Vector2, Vector3 } from 'three';
 
-let model = null, gl = null, broken = false, raf = 0, last = 0, slow = 0, frames = 0, quality = 2;
+const models = {}, ray = new Raycaster(), P2 = new Vector2(), P3 = new Vector3();
+let gl = null, broken = false, raf = 0, last = 0, slow = 0, frames = 0, quality = 2;
 const actors = new Set();
 const KEYS = Object.keys(REST);
 
 function boot() {
-  if (model || broken) return !broken;
+  if (gl || broken) return !broken;
   try {
-    model = new ElfModel(); gl = makeRenderer();
+    gl = makeRenderer(); modelOf('elf');
     gl.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); broken = true; actors.forEach(a => a.lost()); });
   } catch (e) { broken = true; }
   return !broken;
 }
-function poseOf(clip, t) {
-  const o = CLIPS[clip](t), p = Object.assign({}, REST, o);
+function modelOf(who) { const m = models[who] || (models[who] = new ElfModel(who)); m.things = THINGS; return m; }
+function poseOf(clip, t, a) {
+  const o = CLIPS[clip](t, a), p = Object.assign({}, REST, o);
   if (o.FR) [p.fz, p.fy, p.fp] = o.FR; if (o.FRx != null) p.fx = o.FRx; if (o.FRt != null) p.ft = o.FRt;
   return p;
 }
 
 class Actor {
   constructor(o) {
+    this.who = o.who || 'elf'; this.dir = null; this.target = null; this.vx = 0;
     this.el = document.createElement('canvas'); this.el.className = 'elf3d'; this.el.setAttribute('aria-hidden', 'true');
     this.ctx = this.el.getContext('2d'); this.st = {}; this.t = 0; this.fade = 1; this.from = null; this.pose = null; this.seen = false; this.idleFor = 0;
     this.view = { h: 3.4, y: 1.5, tilt: 0.12, w: 1, ...(o.view || {}) }; // how much of the world fits in the canvas
@@ -38,13 +43,19 @@ class Actor {
   }
   turn(a, cut) { this.turnTo = a; if (cut) this.turnNow = a; return this; }
   hold(p) { this.extra = p; return this; }
+  // point at something: dx right, dy up (null = stop pointing)
+  point(dx, dy) { this.dir = dx == null ? null : { x: dx, y: dy }; return this; }
+  // keep the tip of the pencil on this spot of the page (client pixels; null = stop)
+  touch(x, y) { this.target = x == null ? null : [x, y]; return this; }
   ball(text, color) { this.ballText = [text, color]; return this; }
   stop() { this.dead = true; actors.delete(this); this.el.remove(); }
   lost() { this.dead = true; actors.delete(this); if (this.onlost) this.onlost(); }
   frame(dt) {
     dt *= this.speed; this.t += dt; const L = LENGTH[this.clip];
     if (L && this.t >= L && this.then) { const n = this.then; this.then = null; if (typeof n === 'function') n(this); else this.play(n); }
-    let p = poseOf(this.clip, this.t);
+    let p = poseOf(this.clip, this.t, this);
+    if (this.dir) { // pointing at something on the screen
+      const { x, y } = this.dir, k = x > 0 ? 'L' : 'R', n = Math.hypot(x, y) || 1, dx = x / n, dy = y / n; p[k + 'x'] = dx * 0.72 + (x > 0 ? 0.12 : -0.12); p[k + 'y'] = 0.5 + dy * 0.62; p[k + 'z'] = 0.42; p[k + 'c'] = 1; p[k + 'pt'] = 1; p[k + 'e'] = 0; p[k + 'rx'] = p[k + 'ry'] = p[k + 'rz'] = 0; p.ht += dx * 0.28; p.hp -= dy * 0.16; p.ex = dx * 0.55 * (Math.sin(this.t * 1.7) > -0.2 ? 1 : 0); p.ey = dy * 0.4; p.br -= dx * 0.07; }
     if (this.from) { this.fade = Math.min(1, this.fade + dt / this.fadeSecs); const k = this.fade * this.fade * (3 - 2 * this.fade), q = {}; for (const n of KEYS) q[n] = lerp(this.from[n], p[n], k); p = q; if (this.fade >= 1) this.from = null; }
     this.pose = Object.assign({}, p); this.turnNow += (this.turnTo - this.turnNow) * Math.min(1, dt * 11);
     const w = Object.assign({}, p, { ry: p.ry + this.turnNow }); return [w, dt];
@@ -58,11 +69,15 @@ function draw(a, dt) {
   const dpr = Math.min(quality >= 2 ? 2 : 1.25, window.devicePixelRatio || 1, (quality >= 2 ? 760 : 480) / Math.max(r.w, r.h)), W = Math.max(1, Math.round(r.w * dpr)), H = Math.max(1, Math.round(r.h * dpr));
   a.W = W; a.H = H;
   if (a.el.width !== W || a.el.height !== H) { a.el.width = W; a.el.height = H; }
-  const [p, d] = a.frame(dt), cam = model.camera, v = a.view;
+  const model = modelOf(a.who), [p, d] = a.frame(dt), cam = model.camera, v = a.view;
   if (a.ballText) model.setBall(...a.ballText);
-  model.apply(p, a.st, d); model.hold(Object.assign({}, a.props, a.extra, a.clip === 'grab' && a.t < 0.6 ? { R: null } : null), a.t);
-  const dist = v.h / 2 / Math.tan((cam.fov * Math.PI) / 360); cam.aspect = W / H;
-  cam.position.set(v.x || 0, v.y + Math.sin(v.tilt) * dist, Math.cos(v.tilt) * dist); cam.lookAt(v.x || 0, v.y, 0); cam.updateProjectionMatrix();
+  const dist0 = v.h / 2 / Math.tan((cam.fov * Math.PI) / 360); cam.aspect = W / H; cam.position.set(v.x || 0, v.y + Math.sin(v.tilt) * dist0, Math.cos(v.tilt) * dist0); cam.lookAt(v.x || 0, v.y, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  let T = null;
+  if (a.target) { // where on the page -> where in his world, then lean, shuffle and look that way
+    const b = a.el.getBoundingClientRect(); P2.set(((a.target[0] - b.left) / b.width) * 2 - 1, 1 - ((a.target[1] - b.top) / b.height) * 2); ray.setFromCamera(P2, cam); T = P3; ray.ray.at((0.55 - ray.ray.origin.z) / ray.ray.direction.z, T);
+    a.lean = lerp(a.lean == null ? T.x : a.lean, T.x, Math.min(1, d * 6)); const far = clamp(-a.lean - 0.7, 0, 2.4), hi = T.y - 1.25; p.x -= far * 0.3; p.br += far * 0.1; p.bt += far * 0.12; p.ht -= 0.25 + far * 0.1; p.ex = -0.7; p.ey = clamp(hi * 0.6, -0.8, 0.8); p.hp -= hi * 0.12; p.hy += clamp(hi * 0.12, -0.16, 0.05); if (hi > 0.75) { p.lp += 0.5; p.fp += 0.5; p.ly += 0.06; p.fy += 0.06; p.hy += 0.05; }
+  }
+  model.apply(p, a.st, d); if (T) model.touch(p, T); model.hold(Object.assign({}, a.props, a.extra, a.clip === 'grab' && a.t < 0.6 ? { R: null } : null), a.t);
   // the shared drawing surface is only as big as the biggest elf on screen: a big one costs every frame, even when he's small
   let mw = 0, mh = 0; for (const q of actors) if (q === a || q.el.isConnected) { mw = Math.max(mw, q.W || 0); mh = Math.max(mh, q.H || 0); }
   const g = gl.domElement; if (g.width !== mw || g.height !== mh) gl.setSize(mw, mh, false);
@@ -85,10 +100,10 @@ function loop(now) {
 
 const Elf3D = {
   get ok() { return boot(); },
-  clips: Object.keys(CLIPS), LENGTH,
+  clips: Object.keys(CLIPS), LENGTH, things: Object.keys(THINGS), _kit: { modelOf, THINGS, gl: () => gl },
   actor(o = {}) { if (!boot()) return null; const a = new Actor(o); actors.add(a); if (!raf) raf = requestAnimationFrame(loop); return a; },
   // for tests and for recording: draw one exact moment
-  still(a, t) { a.t = 0; a.st = {}; a.from = null; a.fade = 1; const n = Math.max(1, Math.round(t * 60)); for (let i = 0; i < n; i++) { const [p, d] = a.frame(1 / 60); if (i < n - 1) model.apply(p, a.st, d); } a.t -= 1e-9; const [p] = [0]; draw(a, 0.00001); return p; },
+  still(a, t) { a.t = 0; a.st = {}; a.from = null; a.fade = 1; const n = Math.max(1, Math.round(t * 60)); for (let i = 0; i < n; i++) { const [p, d] = a.frame(1 / 60); if (i < n - 1) modelOf(a.who).apply(p, a.st, d); } a.t -= 1e-9; const [p] = [0]; draw(a, 0.00001); return p; },
   get quality() { return quality; }, set quality(q) { quality = q; },
   _pause() { cancelAnimationFrame(raf); raf = 1; },
 };

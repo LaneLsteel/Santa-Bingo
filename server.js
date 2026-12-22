@@ -791,21 +791,22 @@ function json(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(obj));
 }
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
-// the animated elf is a big file (3D engine inside): send it zipped, and let phones keep it. Pages ask for it by version (?v=).
-let elfFile = null;
-function elf3d() {
-  if (!elfFile) {
-    const raw = fs.readFileSync(path.join(PUBLIC, 'elf3d.js'));
-    elfFile = { raw, gz: require('zlib').gzipSync(raw, { level: 9 }), v: require('crypto').createHash('sha1').update(raw).digest('hex').slice(0, 10) };
+const MIME = { '.webp': 'image/webp', '.json': 'application/json', '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+// big files that rarely change: send them zipped, and let phones keep them. The 3D characters are asked for by version (?v=).
+const bigFiles = {};
+function big(name) {
+  if (!bigFiles[name]) {
+    const raw = fs.readFileSync(path.join(PUBLIC, name));
+    bigFiles[name] = { raw, gz: require('zlib').gzipSync(raw, { level: 9 }), v: require('crypto').createHash('sha1').update(raw).digest('hex').slice(0, 10) };
   }
-  return elfFile;
+  return bigFiles[name];
 }
-function serveElf3D(req, res) {
-  const f = elf3d(), zip = /gzip/.test(req.headers['accept-encoding'] || '');
-  res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'public, max-age=31536000, immutable', Vary: 'Accept-Encoding', ...(zip ? { 'Content-Encoding': 'gzip' } : {}) });
+function serveBig(req, res, name, cache) {
+  const f = big(name), zip = /gzip/.test(req.headers['accept-encoding'] || '') && f.gz.length < f.raw.length * 0.95;
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(name)] || 'application/octet-stream', 'Cache-Control': cache, Vary: 'Accept-Encoding', ...(zip ? { 'Content-Encoding': 'gzip' } : {}) });
   res.end(zip ? f.gz : f.raw);
 }
+const BIG = new Set(['/face/face-api.js', '/face/tiny_face_detector_model.bin', '/face/face_landmark_68_model.bin', '/icons.webp']);
 function serveFile(res, file) {
   const full = path.join(PUBLIC, file);
   if (!full.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
@@ -1417,8 +1418,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/' || p === '/index.html') { countVisit(req, res, 'home'); return serveFile(res, 'index.html'); }
     if (/^\/host\/[A-Z0-9]+$/i.test(p)) { countVisit(req, res, 'tv'); return serveFile(res, 'host.html'); }
     if (/^\/print\/[A-Z0-9]+$/i.test(p)) return serveFile(res, 'print.html');
-    if (p === '/elf3d.js') return serveElf3D(req, res);
-    if (p === '/elf3d.v') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); return res.end(elf3d().v); }
+    if (p === '/elf3d.js') return serveBig(req, res, 'elf3d.js', 'public, max-age=31536000, immutable');
+    if (BIG.has(p)) return serveBig(req, res, p.slice(1), 'public, max-age=3600');
+    if (p === '/elf3d.v') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); return res.end(big('elf3d.js').v); }
     if (p === '/elf') return serveFile(res, 'elf.html');
     if (p === '/music') return serveFile(res, 'music.html');
     if (/^\/play\/[A-Z0-9]+$/i.test(p)) { countVisit(req, res, 'phone'); return serveFile(res, 'play.html'); }

@@ -10,7 +10,7 @@ const Tour = {
   timer: null,
   steps({ name = 'friend', kids = false, waiting = false } = {}) {
     return [
-      { emoji: '🎅', title: `Welcome, ${esc(name)}!`, text: 'Here’s how to play Santa Bingo. It plays by itself, so just watch, or tap <b>I know how to play</b> to jump right in.' },
+      { emoji: '🎅', act: 'wave', title: `Welcome, ${esc(name)}!`, text: (typeof ElfShow !== 'undefined' && ElfShow.wanted ? 'I’m Santa, and I’ll show you' : 'Here’s') + ' how to play Santa Bingo. It plays by itself, so just watch, or tap <b>I know how to play</b> to jump right in.' },
       { target: '.callbox', emoji: '🎱', title: 'The called ball',
         text: 'Every new ball shows up right here and on the big screen, and the caller reads it out loud. Only the newest one shows, so keep watching and listening!' },
       { target: '#card', arrowAt: 'demo', emoji: '👆', title: 'Tap to mark',
@@ -19,19 +19,19 @@ const Tour = {
           : 'When a called number is on your board, tap it to mark it red. Tap again to un-mark it. The ⭐ FREE space is already yours.' },
       { target: '#patLine', emoji: '🏆', title: 'How to win',
         text: 'This shows the pattern you need this round (like any line across, down or corner to corner). It can change every round, so check it!' },
-      { target: '#bingoBtn', emoji: '📣', title: 'SANTA BINGO!',
+      { target: '#bingoBtn', emoji: '📣', act: 'shout', title: 'SANTA BINGO!',
         text: kids
           ? 'Got the pattern? This button lights up! <b>YELL “SANTA BINGO!” out loud</b>, then tap it. Real bingo = go pick a gift!'
           : 'Got the pattern? <b>YELL “SANTA BINGO!” out loud</b>, then tap this. Your winning line goes up on the big screen to be checked. No yell = no gift! And a fake bingo gets you roasted 🤡' },
       { target: '#reviewBtn', emoji: '📋', title: 'Missed a number?',
         text: 'Once per round you can put every called number on the big screen for 15 seconds, so you can catch up.' },
-      { target: '#gifts', emoji: '🎁', title: 'Your gifts',
+      { target: '#gifts', emoji: '🎁', act: 'show', hold: 'gift', title: 'Your gifts',
         text: 'Every real Santa Bingo = a gift! Your count shows up here.' },
-      { emoji: '🧝', title: 'Psst… one more thing',
+      { emoji: '🧝', who: 'elf', act: 'shh', title: 'Psst… one more thing',
         text: 'Somewhere in this game lives a <b>Naughty Elf</b>. He’s sneaky, he giggles, and he <i>loves</i> mischief. If he ever visits you… trust us, you’ll know. 😈' },
-      ...(waiting ? [{ target: '#waitRoom', emoji: '🎮', title: 'While you wait',
-        text: 'Before the first ball, play <b>Pong</b> or <b>Tic-Tac-Toe</b> against the elf! It closes by itself when the game starts.' }] : []),
-      { emoji: '🎄', title: 'That’s it!', text: 'Listen for the numbers, tap them, and YELL when you win.<br><small>Tap <b>❓ How to play</b> at the bottom any time to see this again.</small>', next: "Let's play! 🎅" },
+      ...(waiting ? [{ target: '#waitRoom', emoji: '🎮', who: 'elf', act: 'cheer', title: 'While you wait',
+        text: 'Before the first ball, play <b>Pong</b> or <b>Tic-Tac-Toe</b> against the elf (that’s him)! It closes by itself when the game starts.' }] : []),
+      { emoji: '🎄', act: 'cheer', hold: 'star', title: 'That’s it!', text: 'Listen for the numbers, tap them, and YELL when you win.<br><small>Tap <b>❓ How to play</b> at the bottom any time to see this again.</small>', next: "Let's play! 🎅" },
     ];
   },
   seen() { try { return localStorage.getItem(this.KEY) === '1'; } catch { return false; } },
@@ -73,8 +73,7 @@ const Tour = {
   go(i) {
     this.i = Math.max(0, Math.min(i, this.list.length - 1));
     const s = this.list[this.i], el = this.el;
-    el.querySelector('.tour-emoji').textContent = s.emoji;
-    if (s.emoji === '🧝' && typeof ElfShow !== 'undefined') ElfShow.put(el.querySelector('.tour-emoji'), 'shh', { w: 170, view: { h: 3.15, y: 1.45 } });
+    this.cast(s);
     el.querySelector('.tour-title').innerHTML = s.title;
     el.querySelector('.tour-text').innerHTML = s.text;
     el.querySelector('.tour-dots').innerHTML = this.list.map((_, k) => `<i class="${k === this.i ? 'on' : ''}"></i>`).join('');
@@ -92,6 +91,20 @@ const Tour = {
       requestAnimationFrame(() => this.place());
     } else this.place();
     this.schedule();
+  },
+  // Santa walks you through it: one host the whole way, pointing at whatever he's talking about. The elf can't help butting in.
+  cast(s) {
+    const box = this.el.querySelector('.tour-emoji'), sh = typeof ElfShow !== 'undefined' && ElfShow.ready;
+    if (!sh) { box.textContent = s.emoji; if (typeof ElfShow !== 'undefined') ElfShow.load().then(ok => { if (ok && this.active && !this.host) this.cast(this.list[this.i]); }); return; }
+    const who = s.who || 'santa', clip = s.act || 'point';
+    if (!this.host || this.host.who !== who || this.host.dead) { box.textContent = ''; this.host = ElfShow.put(box, clip, { who, w: '100%', h: '100%', view: { h: 3.75, y: 1.52 }, hold: s.hold }); if (!this.host) { box.textContent = s.emoji; return; } }
+    else this.host.hold(s.hold ? { R: s.hold } : null).play(clip);
+    this.host.point(null);
+  },
+  // aim his finger at the thing he's explaining
+  aim() {
+    const s = this.list[this.i], h = this.host; if (!h || h.dead || (s.act || 'point') !== 'point') return; const t = this.demoCell || (s.target && document.querySelector(s.target)); if (!t || t.offsetParent === null) return h.point(null);
+    const a = h.el.getBoundingClientRect(), b = t.getBoundingClientRect(), dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = a.top + a.height * 0.45 - (b.top + b.height / 2); h.point(dx * 0.6, dy);
   },
   // auto-advance with a little progress bar
   schedule() {
@@ -120,6 +133,7 @@ const Tour = {
   },
   place() {
     if (!this.active) return;
+    requestAnimationFrame(() => this.active && this.aim());
     const s = this.list[this.i], el = this.el;
     const hole = el.querySelector('.tour-hole'), arrow = el.querySelector('.tour-arrow'), b = el.querySelector('.tour-bubble');
     const t = s.target && document.querySelector(s.target);
@@ -142,6 +156,7 @@ const Tour = {
   },
   end() {
     if (!this.active) return;
+    if (this.host) this.host.stop(); this.host = null;
     this.active = false;
     clearTimeout(this.timer);
     try { localStorage.setItem(this.KEY, '1'); } catch {}

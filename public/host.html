@@ -318,10 +318,17 @@
 .elfscene .art .face img, .elfscene .art .face .initial { border: 6px solid #2a9d4a; }
 .elfscene .art .face .initial { font-size: 20vh; }
 .elfscene .pen { position: absolute; font-size: 9vh; left: 50%; top: 40%; animation: scribble 2.3s ease-in-out .3s both; filter: drop-shadow(0 4px 4px rgba(0,0,0,.4)); }
-.elfscene .artist { position: absolute; left: 58%; bottom: -7vh; width: 50vh; height: 50vh; animation: artistIn .45s cubic-bezier(.2,1.3,.4,1) both; }
-@keyframes artistIn { from { transform: translateX(60vw); } to { transform: none; } }
+.elfscene.show { background: radial-gradient(circle at 34% 48%, #2f8f5a, #0d3b2a 75%); border-color: var(--gold); padding: 0; overflow: visible; width: 84vh; height: 58vh; }
+.elfscene.show .art { position: absolute; left: 4vh; top: 7vh; width: 43vh; height: 43vh; }
+.elfscene.show .art .face .initial { font-size: 22vh; border-color: #fff; } .elfscene.show .art .face img { border-color: #fff; }
+.elfscene.show.corner { left: 1vw; right: auto; bottom: 1vh; transform: scale(.55); transform-origin: bottom left; }
+.elfscene.show .artist { position: absolute; inset: 0; } .elfscene.show .artist canvas { position: absolute; inset: 0; }
 #sugar .big:has(canvas) { margin-top: -6vh; }
 .elfstage { position: fixed; z-index: 60; pointer-events: none; }
+.elfstage.pop { animation: stagePop .45s cubic-bezier(.2,1.5,.4,1); transform-origin: 50% 100%; }
+@keyframes stagePop { from { transform: translateY(30vh) scale(.4); opacity: 0; } }
+.joinbox { position: relative; } #joinHost { position: absolute; right: -25vh; bottom: -5vh; pointer-events: none; z-index: 2; }
+#awardsHost { position: fixed; left: 1vw; bottom: 0; pointer-events: none; }
 #sugarLive .rider { position: absolute; left: 50%; bottom: calc(100% - 3vh); margin-left: -11vh; width: 22vh; height: 22vh; }
 .elfnap span:has(canvas) { margin: -1vh 0; }
 @keyframes sceneIn { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
@@ -398,6 +405,7 @@
 <!-- join QR overlay -->
 <div class="overlay" id="joinOverlay">
   <div class="panel joinbox">
+    <div id="joinHost"></div>
     <img id="qrBig" alt="Join QR code">
     <div>
       <h2>Scan to play<br>${santaLetters}</h2>
@@ -629,6 +637,7 @@
 
 <script src="/seasons.js"></script>
 <script src="/common.js"></script>
+<script src="/doodles.js"></script>
 <script>document.addEventListener('DOMContentLoaded', () => { const v = document.getElementById('verify'), r = document.querySelector('.right'); if (v && r) r.appendChild(v); });</script>
 <script src="/elf.js"></script>
 <script src="/music.js"></script>
@@ -688,6 +697,8 @@ buildBoard();
 
 // ---------- render ----------
 function render(s) {
+  for (const p of s.players || []) if (p.photoV) Faces.ready(p, CODE); // find faces ahead of time, so the elf never has to wait
+
   if (s.gone) {
     // stop every timer, the music and the voice: nothing on this page is needed any more
     auto = false;
@@ -931,8 +942,8 @@ async function runVerify(c, queued) {
   $('skipBtn').style.display = 'none';
   $('continueBtn').style.display = 'inline-block';
   if (!c.revealed) {
-    if (c.verdict === 'false') { Sound.sad(); Voice.say(state.kids ? `Not yet! Good try, ${c.name}! Keep listening!` : c.wrong ? `False Santa Bingo! No gift for you, ${c.name}!` : `Not a bingo yet. Nice try, ${c.name}!`); }
-    else { Sound.fanfare(); confetti(); const say = c.gift ? c.gift.say : `${c.name}, go pick a gift!`; Voice.say(c.verdict === 'blackout' ? `Blackout! ${say}` : `Ho ho ho! It's a real Santa Bingo! ${say}`); }
+    if (c.verdict === 'false') { if (state.kids) elfStage('present', 5000, { who: 'santa', w: '40vh', view: { h: 3.7, y: 1.5 } }); else elfStage('laugh', 6000, { w: '38vh', view: { h: 3.5, y: 1.45 } }); Sound.sad(); Voice.say(state.kids ? `Not yet! Good try, ${c.name}! Keep listening!` : c.wrong ? `False Santa Bingo! No gift for you, ${c.name}!` : `Not a bingo yet. Nice try, ${c.name}!`); }
+    else { elfStage('cheer', 7500, { who: 'santa', hold: c.gift && c.gift.kind === 'none' ? 'trophy' : 'gift', w: '42vh', view: { h: 3.9, y: 1.62 } }); Sound.fanfare(); confetti(); const say = c.gift ? c.gift.say : `${c.name}, go pick a gift!`; Voice.say(c.verdict === 'blackout' ? `Blackout! ${say}` : `Ho ho ho! It's a real Santa Bingo! ${say}`); }
     api('/api/host/revealed', { code: CODE, claimId: c.claimId }).catch(() => {});
   }
 }
@@ -1012,6 +1023,7 @@ async function showAwards() {
   $('awards').innerHTML = list.map(a => `<div class="award"><div class="ic">${a.ic}</div><div class="t">${a.t}</div>
     <div class="w">${a.w.length ? esc(joinNames(a.w)) : esc(a.none)}</div>${a.d ? `<div class="d">${esc(a.d)}</div>` : ''}</div>`).join('');
   $('awardsOverlay').classList.add('show');
+  let ah = $('awardsHost'); if (!ah) { ah = document.createElement('div'); ah.id = 'awardsHost'; $('awardsOverlay').appendChild(ah); } ah.innerHTML = ''; ElfShow.put(ah, 'show', { who: 'santa', hold: 'trophy', w: '46vh', view: { h: 3.8, y: 1.55 } });
   Sound.unlock();
   Voice.say('Ladies and gentlemen... the Santa Bingo awards!');
   const els = [...$('awards').children];
@@ -1071,7 +1083,7 @@ function renderElf(s) {
   if (ev && lastElfEvent !== undefined && ev.id !== lastElfEvent) {
     elfLine = elfLine.then(async () => {
       await settle();
-      const d = DOODLES[ev.doodle];
+      if (state.elf && state.elf.event && state.elf.event.id !== ev.id) return; // he's already moved on: skip to the newest prank
       const victim = { id: ev.to, name: ev.toName, photoV: ev.toPhotoV };
       const scene = document.createElement('div');
       scene.className = 'elfscene' + (state && state.claim ? ' corner' : '');
@@ -1079,13 +1091,20 @@ function renderElf(s) {
       scene.innerHTML = `<div class="art">${faceHTML(victim, { size: '100%', doodles: ev.doodles, drawNew: ev.doodle })}<span class="pen">🧝✏️</span></div>`;
       // no announcement: just a creepy giggle while he scribbles (who did he get?!)
       document.body.appendChild(scene);
-      if (ElfShow.ready) { // the real elf steps up to the picture and scribbles on it
-        const art = scene.querySelector('.art'), w = document.createElement('div'); w.className = 'artist';
-        const a = ElfShow.put(w, 'draw', { w: '50vh', turn: -0.35, view: { h: 3.5, y: 1.45 } });
-        if (a) { scene.querySelector('.pen').remove(); art.appendChild(w); setTimeout(() => a.turn(0).play('laugh'), 2700); }
-      }
-      Sound.unlock(); const laugh = Sound.elfLaugh();
-      await sleep(Math.max(ElfShow.ready ? 4600 : 3600, laugh * 1000 + 800));
+      Sound.unlock();
+      const w = document.createElement('div'); w.className = 'artist';
+      const a = ElfShow.put(w, 'run', { w: '84vh', h: '58vh', turn: -1.1, view: { h: 3.65, y: 1.5, x: -3.6 } });
+      if (a) { // he runs up to the picture and draws on it, stroke by stroke, with his own pencil
+        scene.classList.add('show'); scene.querySelector('.pen').remove(); scene.appendChild(w);
+        const svg = scene.querySelector('.face svg'), slide = (to, ms) => { const from = a.view.x, t0 = performance.now(); return new Promise(r => { const f = t => { const k = Math.min(1, (t - t0) / ms); a.view.x = from + (to - from) * k; k < 1 && w.isConnected ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); }); };
+        svg.classList.remove('draw'); svg.querySelectorAll('.new .ink, .new .under').forEach(p => { p.style.opacity = 0; }); if (svg.dataset.word) svg.classList.add('intro');
+        Faces.ready(victim, CODE); a.hold({ R: 'pencil' }); await slide(-1.42, 750);
+        a.turn(-0.3).play('write'); await Faces.ready(victim, CODE, 2500);
+        await drawInk(svg, svg.dataset.word ? 4200 : 3000, (x, y) => a.touch(x, y));
+        a.touch(null).hold(null).turn(0).play('laugh', { props: null }); const laugh = Sound.elfLaugh(); await sleep(Math.max(1700, laugh * 1000 - 500));
+        a.turn(1.1).play('run', { props: null }); await slide(-4.2, 700);
+        await sleep(500); // one last good look
+      } else { const laugh = Sound.elfLaugh(); await sleep(Math.max(3600, laugh * 1000 + 800)); }
       scene.classList.add('bye');
       setTimeout(() => scene.remove(), 500);
     });
@@ -1603,6 +1622,7 @@ let lastSugarName = '';
 function elfStage(clip, ms, opts) {
   const d = document.createElement('div'); d.className = 'elfstage'; d.style.cssText = 'left:33vw;bottom:20vh'; document.body.appendChild(d);
   const a = ElfShow.put(d, clip, opts); if (!a) { d.remove(); return null; }
+  d.classList.add('pop');
   setTimeout(() => { a.stop(); d.remove(); }, ms); return a;
 }
 // switching him on: he runs in, waves at everybody, has a good laugh and runs off
@@ -1621,7 +1641,8 @@ async function kick(pid) {
   if (p && confirm(`Remove ${p.name} from this game?`)) await api('/api/host/kick', { code: CODE, playerId: pid });
 }
 
-setTimeout(() => ElfShow.load(), 1200); // get the animated elf ready in the background
+elfWhenReady($('joinHost'), 'point', { who: 'santa', w: '40vh', view: { h: 3.6, y: 1.5 } }); // Santa shows where to scan
+ElfShow.load().then(() => { const c = $('joinHost').querySelector('canvas'); if (c) for (const a of ElfShow.cast) if (a.el === c) a.point(-1, 0.25); });
 live({ code: CODE, role: 'host' }, render);
 // keep a free cloud host awake while this main screen is open (it sleeps after 15 quiet minutes)
 setInterval(() => fetch('/api/ping').catch(() => {}), 4 * 60 * 1000);

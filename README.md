@@ -134,3 +134,10 @@ that can't do 3D shows the emoji too. The game uses the built file `public/elf3d
 npm install --no-save three@0.188 esbuild
 npx esbuild src/elf3d/index.js --bundle --minify --format=iife --target=es2019 --outfile=public/elf3d.js
 ```
+
+Santa (the host) uses the same joints and moves as the elf. `src/elf3d/things.js` has the 3D objects; `node src/elf3d/icons.js` renders
+them into `public/icons.webp`, and `Icons` in `public/doodles.js` swaps them in for emoji. The elf's drawings, the alphabet he writes
+with and his word list (`SILLY`, and `SILLY_KIDS` for Kids mode) are in `public/doodles.js` too.
+
+Doodles on photos are placed by finding the eyes, nose, mouth and chin (`public/face`, the open-source @vladmandic/face-api, MIT
+License). It runs in the main screen's own browser: photos aren't sent to any other service, and nobody is identified.

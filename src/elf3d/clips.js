@@ -88,6 +88,11 @@ export const CLIPS = {
       Rx: -0.2 + x, Ry: 0.62 + y, Rz: 0.56, Rc: 0.95, Rrx: -0.95, Re: 0.5, Lx: 0.45, Ly: 0.16, Lz: 0.02, Lc: 1, Le: 0.7,
       ex: lerp(-0.6 + x * 1.5, 0, pk), ey: lerp(0.3, 0, pk), lid: lerp(0.3, 0.08, pk) + blink(t, [1.86], 2.8), ba: lerp(0.7, 0.2, pk), bq: 0.35 + pk * 0.7, mo: lerp(0.2, 0.32, pk), ms: lerp(0.55, 1, pk), mw: lerp(0.1, 0.6, pk), sk: 0.7, to: 1, ear: S(t * 9.5) * 0.18 };
   },
+  // drawing exactly where the pencil needs to go (the engine stretches his arm to reach it)
+  write(t) {
+    const pk = pulse(t % 3.4, 2.7, 3.2, 0.1);
+    return { hy: Math.abs(S(t * 7)) * -0.015, hr: -0.1 + S(t * 3.1) * 0.06, Rx: -0.6, Ry: 0.6, Rz: 0.4, Rc: 0.95, Rrx: -0.5, Re: 0.3, Lx: 0.45, Ly: 0.16, Lz: 0.02, Lc: 1, Le: 0.7, lid: lerp(0.24, 0.05, pk) + blink(t, [2.6], 3.4), ba: lerp(0.65, 0.1, pk), bq: 0.35 + pk * 0.7, mo: lerp(0.2, 0.32, pk), ms: lerp(0.55, 1, pk), mw: lerp(0.1, 0.6, pk), sk: 0.7, to: 1, ear: S(t * 9) * 0.15 };
+  },
   // hi there!
   wave(t) {
     const w = S(t * 11), b = S(t * 5.5);
@@ -131,6 +136,44 @@ export const CLIPS = {
       Lx: 0.5, Ly: 0.13, Lz: 0.1, Lc: 0.15, Rx: lerp(-0.48, -0.57 + w * 0.09, wv), Ry: lerp(0.13, 1.0, wv), Rz: lerp(0.06, 0.2, wv), Rc: lerp(0.15, 0.02, wv), Rry: wv * 1.5, Rrz: wv * w * 0.2,
       lid: lerp(0.12 + blink(t, [0.3, 2.6], 5), -0.05, st), ex: lerp(b * 0.4, 0.9 * S(Math.floor(t * 1.6) * 2.4), st * 0.9), ba: lerp(0.2, -0.05, st), by: 0.3 + st * 0.3, mo: lerp(0.3, 0, st) * (0.6 + wv * 0.6), ms: 1, mw: lerp(0.65, 0.4, st), sk: lerp(0.35, 0, st), mx: 0, to: 0.4, ear: k * 0.12 };
   },
+  // ta-da! both arms out
+  present(t) {
+    const p = back(seg(t, 0, 0.4)), b = S(t * 2.4);
+    return { hy: b * 0.012 - 0.01, bp: -0.05, hr: b * 0.06, Lx: lerp(0.45, 0.78, p), Ly: lerp(0.15, 0.58 + b * 0.03, p), Lz: 0.3, Lc: 0.05, Lrz: 0.5, Lry: -0.9, Rx: lerp(-0.45, -0.78, p), Ry: lerp(0.15, 0.58 + b * 0.03, p), Rz: 0.3, Rc: 0.05, Rrz: -0.5, Rry: 0.9,
+      lid: 0.08 + blink(t, [1.4], 3.2), low: 0.45, by: 0.5, ba: -0.1, mo: 0.55, ms: 1, mw: 0.75, mx: 0, sk: 0, ear: 0.2 };
+  },
+  // talking and gesturing at something (the actor's aim says where)
+  point(t) {
+    const y = Math.abs(S(t * 8.1) * S(t * 3.3 + 1)), b = S(t * 2.2);
+    return { hy: b * 0.014 - 0.01, br: b * 0.03, hr: b * 0.05, Lx: 0.46, Ly: 0.2, Lz: 0.2, Rx: -0.46, Ry: 0.2, Rz: 0.2, lid: 0.1 + blink(t, [1.3, 3.6], 4.4), by: 0.3 + y * 0.25, ba: 0, mo: 0.12 + y * 0.6, ms: 0.85, mw: 0.5, mx: 0, sk: 0.1, to: 0.4 };
+  },
+  // holding something up to show it
+  show(t) {
+    const b = S(t * 2.6), y = Math.abs(S(t * 7.7) * S(t * 3.1 + 1));
+    return { hy: Math.abs(b) * 0.02 - 0.01, br: -0.05, hr: 0.1 + b * 0.04, ht: -0.14, Rx: -0.72, Ry: 0.84 + b * 0.03, Rz: 0.22, Rc: 0.2, Lx: 0.42, Ly: 0.26, Lz: 0.36, Lc: 0.2, ex: -0.35 + b * 0.35, ey: 0.15, lid: 0.08 + blink(t, [1.5], 3.4), by: 0.45, ba: -0.05, mo: 0.15 + y * 0.6, ms: 0.95, mw: 0.6, mx: 0, sk: 0, to: 0.4, ear: 0.2 };
+  },
+  // YELL IT!
+  shout(t) {
+    const k = pulse(t % 2.4, 0.35, 1.7, 0.12), z = S(t * 42) * 0.018 * k;
+    return { hy: -0.06 + k * 0.07, sq: 1 + k * 0.05, bp: lerp(-0.12, 0.14, k), hp: lerp(0.05, -0.22, k) + z, Lx: 0.31, Ly: 0.82, Lz: 0.46, Lc: 0.15, Lry: -1.1, Le: 0.3, Rx: -0.31, Ry: 0.82, Rz: 0.46, Rc: 0.15, Rry: 1.1, Re: 0.3, lid: 0.1 + k * 0.72, low: k * 0.7, by: 0.5, ba: -0.1, mo: 0.1 + k * 0.95, ms: lerp(0.6, 0.35, k), mw: lerp(0.2, 0.35, k), mx: 0, sk: 0, to: 0.4 + k * 0.4, ear: k * 0.8 };
+  },
+  // hmmm...
+  think(t) {
+    const b = S(t * 1.8), tap = Math.abs(S(t * 6)) * 0.03;
+    return { bp: 0.08, br: 0.05, hr: 0.16 + b * 0.05, hp: 0.05, ht: -0.12, Rx: -0.1, Ry: 0.66, Rz: 0.52, Rc: 0.85, Rpt: 0.9, Rrx: -0.2, Lx: 0.08, Ly: 0.28, Lz: 0.42, Lc: 0.5, Lrx: 0.4, lz: 0.08, lp: -tap * 8,
+      ex: b * 0.6, ey: 0.65, lid: 0.22 + blink(t, [2], 3.6), by: 0.3, ba: 0.35, bq: 0.9, mo: 0.03, ms: 0.15, mw: -0.2, mx: 0.5, sk: 0.7 };
+  },
+  // aw, man! (he lost)
+  sad(t) {
+    const b = S(t * 3), s1 = pulse(t % 2.2, 0.2, 0.9, 0.1);
+    return { hy: -0.07 + s1 * 0.05, bp: 0.2, hp: 0.22, hr: b * 0.1, ht: S(t * 6) * 0.14, Lx: 0.45, Ly: 0.05 + s1 * 0.12, Lz: 0.1, Lc: 0.95, Rx: -0.45, Ry: 0.05 + s1 * 0.12, Rz: 0.1, Rc: 0.95, ly: s1 * 0.12, lp: s1 * -0.3, lid: 0.36, lidA: -0.7, by: 0.45, ba: -0.75, bq: 0, mo: 0.16, ms: -0.85, mw: 0.15, mx: 0, sk: 0, ear: -1, droop: 1 };
+  },
+  // Pong: shuffling side to side, both hands down on his paddle. vx (-1..1) = how hard he's running
+  paddle(t, a) {
+    const v = clamp((a && a.vx) || 0, -1, 1), n = Math.abs(v), f = S(t * 24) * n, g = C(t * 24) * n;
+    return { hy: -0.2 + Math.abs(f) * 0.03, bp: 0.42, br: -v * 0.22, hp: -0.38, ht: v * 0.45, hr: v * 0.1, Lx: 0.36, Ly: -0.06, Lz: 0.44, Lc: 0.8, Rx: -0.36, Ry: -0.06, Rz: 0.44, Rc: 0.8, lx: 0.26 + g * 0.1, ly: Math.max(0, f) * 0.14, FR: [0.02, Math.max(0, -f) * 0.14, 0], FRx: -0.26 + g * 0.1,
+      ex: v * 0.8, ey: -0.45, lid: 0.05 + blink(t, [1.2], 2.6), ba: 0.75, by: 0.15, mo: 0.2 + n * 0.25, ms: 0.6, mw: 0.35, sk: 0.4, to: 0.9, ear: -n * 0.7 };
+  },
   // peeking in from the side, hand on the edge
   peek(t) {
     const p = back(seg(t, 0, 0.35)), q = S(t * 3);
@@ -140,4 +183,4 @@ export const CLIPS = {
 
 // how long a move takes before it's done (loops have no entry)
 export const LENGTH = { grab: 1.5, stamp: 1.7, crash: 2.2, peek: 2 };
-export const PROPS = { draw: { R: 'pencil' }, stamp: { R: 'dauber' }, sugar: { R: 'cane' }, shelf: { shelf: 0 }, grab: { R: 'ball' }, crash: { stars: true } };
+export const PROPS = { draw: { R: 'pencil' }, write: { R: 'pencil' }, stamp: { R: 'dauber' }, sugar: { R: 'cane' }, shelf: { shelf: 0 }, grab: { R: 'ball' }, crash: { stars: true } };
