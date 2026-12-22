@@ -470,6 +470,7 @@ const FREEZE_MS = 12000;
 const BERSERK_INTRO_MS = Number(process.env.BERSERK_INTRO_MS) || 9000; // time for the announcement before he goes wild
 const THEMES = ['classic', 'night', 'light', 'rave'];
 const DEFAULT_SETTINGS = {
+  pranks: true,         // phones can send each other prank gifts
   sugarSecs: 30,        // how long the sugar-rush elf goes wild
   autoSugar: true,      // unleash him by himself on someone tapping lots of numbers that weren't called
   autoSugarAt: 5,       // ...this many uncalled marks
@@ -546,7 +547,7 @@ function cleanSettings(input, old) {
   if (typeof input.elfPenalties === 'boolean') s.elfPenalties = input.elfPenalties;
   if (['classic', 'adult'].includes(input.roastMode)) s.roastMode = input.roastMode;
   if (typeof input.ownOnly === 'boolean') s.ownOnly = input.ownOnly;
-  for (const k of ['giftsOn', 'noStealBack', 'blackoutSteal']) if (typeof input[k] === 'boolean') s[k] = input[k];
+  for (const k of ['pranks', 'giftsOn', 'noStealBack', 'blackoutSteal']) if (typeof input[k] === 'boolean') s[k] = input[k];
   if (['choice', 'newOnly', 'stealOnly', 'pileFirst'].includes(input.giftRule)) s.giftRule = input.giftRule;
   if (input.pileSize != null && !isNaN(input.pileSize)) s.pileSize = num(input.pileSize, 0, 300);
   if ([0, 1, 2, 3, 5, 99].includes(Number(input.reviews))) s.reviews = Number(input.reviews);
@@ -584,6 +585,21 @@ function elfNap(g, p) {
   p.elfNaps = (p.elfNaps || 0) + 1;
   g.elf = { on: true, holder: null, sleeping: true, event: null, nap: { id: id(10), to: p.id, name: p.name, kind, text, dare, idxs, at: Date.now() } };
   return g.elf.nap;
+}
+// ---------- prank gifts: any phone can send another phone a quick silly surprise (the pictures are in public/pranks.js) ----------
+const PRANKS = ['wrap', 'glitter', 'snow', 'lights', 'flip', 'slobber', 'boxes', 'socks', 'toot', 'cocoa'];
+const PRANK_WAIT = Number(process.env.PRANK_WAIT) || 15000; // between two gifts from the same person
+const PRANK_REST = Number(process.env.PRANK_REST) || 25000; // peace and quiet after getting one
+const prankable = (g, t, now) => !t.paper && !t.pendingClaim && !(g.berserk && g.berserk.pid === t.id && g.berserk.until > now) && !(t.frozenUntil > now) && (t.prankRest || 0) <= now;
+function sendPrank(g, from, t, kind, now) {
+  const seen = t.prankSeen || [], pool = PRANKS.filter(k => !seen.includes(k)); // everyone gets all of them before any comes back
+  if (!pool.length) t.prankSeen = [];
+  const k = PRANKS.includes(kind) ? kind : (pool.length ? pool : PRANKS)[crypto.randomInt(pool.length || PRANKS.length)];
+  t.prankSeen = [...(t.prankSeen || []), k].slice(-PRANKS.length + 1);
+  t.prank = { id: id(10), kind: k, from: from.id, fromName: from.name, at: now }; t.prankRest = now + PRANK_REST;
+  g.lastPrank = { id: t.prank.id, kind: k, fromName: from.name, toName: t.name, at: now };
+  tally(g, 'pranks', 1, from.name);
+  return t.prank;
 }
 // selfies: small JPEG data URLs from the phone
 function cleanPhoto(photo) {
@@ -657,6 +673,7 @@ function hostView(g) {
     lines: patternOf(g).shapes.map(l => l.cells),
     pattern: patternInfo(g),
     kids: !!g.kids, oneGift: !!g.oneGift, settings: settingsOf(g),
+    prank: g.lastPrank && Date.now() - g.lastPrank.at < 6000 ? g.lastPrank : null,
     berserk: g.berserk && g.berserk.until > Date.now() ? { id: g.berserk.id, pid: g.berserk.pid, name: g.berserk.name, auto: !!g.berserk.auto, left: g.berserk.until - Date.now(), wild: Math.max(0, g.berserk.starts - Date.now()) } : null,
     waiting: waitingForGift(g).map(p => p.name).sort((a, b) => a.localeCompare(b)),
     elf: g.elf ? { on: true, holderName: g.elf.holder && P(g, g.elf.holder) ? P(g, g.elf.holder).name : null, event: g.elf.event || null, sleeping: !!g.elf.sleeping, nap: g.elf.nap || null } : null,
@@ -678,6 +695,8 @@ function playerView(g, pid) {
       ask: c && c.yelled === null ? { claimId: c.claimId, name: c.name } : null,
     } : null,
     berserk: g.berserk && g.berserk.until > Date.now() ? { id: g.berserk.id, isMe: g.berserk.pid === pid, name: g.berserk.name, left: g.berserk.until - Date.now() } : null,
+    pranks: settingsOf(g).pranks ? { wait: Math.max(0, (p.prankNext || 0) - Date.now()), people: Object.values(g.players).filter(x => x.id !== pid && !x.paper).map(x => ({ id: x.id, name: x.name })) } : null,
+    prank: p.prank && Date.now() - p.prank.at < 15000 && !p.pendingClaim ? { id: p.prank.id, kind: p.prank.kind, from: p.prank.from, fromName: p.prank.fromName } : null,
     me: { id: p.id, name: p.name, card: p.card, marks: p.marks, gifts: p.gifts || 0, blackout: !!p.blackout, pendingClaim: !!p.pendingClaim, falseClaims: p.falseClaims || 0, reviewsLeft: reviewsLeftOf(g, p), reviewsLimit: settingsOf(g).reviews, notice: p.notice || null, frozenLeft: Math.max(0, (p.frozenUntil || 0) - Date.now()), photoV: p.photoV || 0, doodles: p.doodles || [] },
     claim: c ? {
       claimId: c.claimId, name: c.name, isMe: c.playerId === pid, revealed: c.revealed, yelled: c.yelled,
@@ -779,7 +798,7 @@ function serveFile(res, file) {
   if (!full.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   fs.readFile(full, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': /[\\/]voice[\\/].*\.bin$/.test(full) ? 'public, max-age=31536000, immutable' : 'no-store' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': /[\\/]voice[\\/].*\.bin$/.test(full) ? 'public, max-age=31536000, immutable' : /[\\/]piano[\\/]/.test(full) ? 'public, max-age=86400' : 'no-store' });
     res.end(data);
   });
 }
@@ -1003,10 +1022,14 @@ const routes = {
     if (!(i >= 0 && i < 25) || i === FREE) return json(res, 400, { error: 'Bad cell' });
     if (p.pendingClaim) return json(res, 409, { error: 'Your board is being checked!' });
     if (p.frozenUntil > Date.now()) return json(res, 409, { error: '🧊 Your board is frozen!' });
-    if (g.berserk && g.berserk.pid === p.id && g.berserk.until > Date.now()) return json(res, 409, { error: '🍭 The sugar-rush elf has your board! Hands off until he crashes!' });
-    if (g.kids && help !== false && !p.marks.includes(i) && !g.drawn.includes(p.card[i])) return json(res, 409, { error: 'Not called yet! 👀 Listen for it!', notCalled: true });
+    const rush = g.berserk && g.berserk.pid === p.id && g.berserk.until > Date.now(); // sugar rush: they can fight back, and it even seems to work…
+    if (!rush && g.kids && help !== false && !p.marks.includes(i) && !g.drawn.includes(p.card[i])) return json(res, 409, { error: 'Not called yet! 👀 Listen for it!', notCalled: true });
     p.marks = p.marks.includes(i) ? p.marks.filter(x => x !== i) : [...p.marks, i];
     notifyPlayers(code, [p.id]);
+    if (rush && crypto.randomInt(100) < 45) setTimeout(() => { // …until the elf notices
+      const gg = G(code), pp = gg && P(gg, playerId); if (!pp || gg.berserk !== g.berserk || !gg.berserk) return;
+      pp.marks = pp.marks.includes(i) ? pp.marks.filter(x => x !== i) : [...pp.marks, i]; notifyPlayers(code, [playerId]);
+    }, 350 + crypto.randomInt(900));
     maybeAutoSugar(g, p);
     json(res, 200, { ok: true });
   },
@@ -1228,7 +1251,7 @@ const routes = {
     const { code, kids, oneGift, settings } = await readBody(req);
     const g = G(code);
     if (!g) return json(res, 404, {});
-    if (typeof kids === 'boolean') { g.kids = kids; if (kids) for (const p of Object.values(g.players)) if (p.word && !p.wordKids) { p.word = Lines.letterName(g, p.name, true); p.wordKids = true; } } // anything rude he already said or drew goes away the moment kids mode goes on
+    if (typeof kids === 'boolean') { g.kids = kids; if (kids) for (const p of Object.values(g.players)) if (p.word && !p.wordKids) { p.word = Lines.letterName(g, p.name, true); p.wordKids = true; p.doodles = (p.doodles || []).filter(k => Lines.KID_DOODLES.includes(k)); if (!p.doodles.length) p.doodles = ['glasses']; } } // anything rude he already said or drew goes away the moment kids mode goes on
     if (g.kids && g.elf && g.elf.event && !g.elf.event.kids) Object.assign(g.elf.event, { insult: null, word: null, alias: null, doodles: (g.elf.event.doodles || []).filter(k => Lines.KID_DOODLES.includes(k)) });
     if (typeof oneGift === 'boolean') g.oneGift = oneGift;
     if (settings) g.settings = cleanSettings(settings, g.settings);
@@ -1329,6 +1352,28 @@ const routes = {
     json(res, 200, { ok: true });
   },
 
+  // a prank gift from one phone to another. No targetId = surprise somebody
+  'POST /api/prank': async (req, res) => {
+    const { code, playerId, targetId, kind } = await readBody(req);
+    const g = G(code), p = P(g, playerId), now = Date.now();
+    if (!p) return json(res, 404, { error: 'Not in game' });
+    if (!settingsOf(g).pranks) return json(res, 409, { error: '🎁 Prank gifts are turned off for this game.' });
+    let t = targetId && targetId !== 'random' ? P(g, targetId) : null;
+    if (targetId && targetId !== 'random' && (!t || t.id === p.id)) return json(res, 400, { error: 'Pick someone else!' });
+    const revenge = t && p.prank && p.prank.from === t.id && !p.prank.paidBack && now - p.prank.at < 90000; // payback skips the line
+    if (!revenge && (p.prankNext || 0) > now) return json(res, 409, { error: `🎁 Your next gift is being wrapped… ${Math.ceil((p.prankNext - now) / 1000)}s` });
+    if (t && !prankable(g, t, now)) return json(res, 409, { error: `${t.name} is busy right now. Pick someone else!` });
+    if (!t) {
+      const all = Object.values(g.players).filter(x => x.id !== p.id && prankable(g, x, now)), here = all.filter(x => onlineCount(code, x.id) > 0), pool = here.length ? here : all;
+      if (!pool.length) return json(res, 409, { error: 'Everybody is busy right now. Try again in a few seconds!' });
+      t = pool[crypto.randomInt(pool.length)];
+    }
+    if (revenge) p.prank.paidBack = true;
+    p.prankNext = now + PRANK_WAIT;
+    const pr = sendPrank(g, p, t, kind, now);
+    notifyPlayers(code, [p.id, t.id]);
+    json(res, 200, { ok: true, to: t.name, kind: pr.kind, wait: PRANK_WAIT });
+  },
   'POST /api/host/kick': async (req, res) => {
     const { code, playerId } = await readBody(req);
     const g = G(code);

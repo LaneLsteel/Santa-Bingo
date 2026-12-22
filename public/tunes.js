@@ -1,9 +1,9 @@
 // Background music on the main screen. Nothing shows on screen:
-//  • Christmas radio (default): real Christmas songs from internet radio stations, played hidden, and it gets
+//  • Christmas radio: real Christmas songs from internet radio stations, played hidden, and it gets
 //    quieter by itself while the caller talks.
 //  • Your own music service (Spotify, iHeartRadio, Pandora, Apple Music, Amazon Music, YouTube…): those services
 //    don't let other websites play their music, so it opens in its own browser tab and plays from there.
-//  • The built-in music-box carols, or Off.
+//  • The grand piano (default): carols played on real recorded piano notes, or Off.
 const Tunes = {
   // the rest of the year (not Christmas): family-friendly 181.FM stations (all checked to play)
   YEAR_ROUND: [
@@ -27,7 +27,7 @@ const Tunes = {
     { id: 'vinyl', name: 'Christmas Vinyl', note: 'Vintage records from the 40s–60s', url: 'https://icecast.walmradio.com:8443/christmas' },
     { id: 'smooth', name: 'Smooth Christmas (UK)', note: 'Easy-listening Christmas', url: 'https://media-ice.musicradio.com/SmoothXmasMP3' },
   ],
-  src: localStorage.getItem('santaBingoTunesSrc2') || 'radio',             // radio | link | builtin | off
+  src: localStorage.getItem('santaBingoTunesSrc3') || 'builtin',             // radio | link | builtin | off
   station: localStorage.getItem('santaBingoStation') || 'classics',
   custom: localStorage.getItem('santaBingoStreamUrl') || '',               // a radio stream address they pasted
   link: localStorage.getItem('santaBingoMusicLink') || '',                 // their Spotify / iHeart / Pandora… link
@@ -40,7 +40,7 @@ const Tunes = {
   ch: (() => { try { return new BroadcastChannel('santa-bingo-music'); } catch { return null; } })(), // talks to a YouTube music tab
 
   save() {
-    localStorage.setItem('santaBingoTunesSrc2', this.src);
+    localStorage.setItem('santaBingoTunesSrc3', this.src);
     localStorage.setItem('santaBingoStation', this.station);
     localStorage.setItem('santaBingoStreamUrl', this.custom);
     localStorage.setItem('santaBingoMusicLink', this.link);
@@ -121,7 +121,7 @@ const Tunes = {
   nowPlaying() {
     if (!this.on || this.src === 'off') return 'Music is off.';
     if (!this.started) return 'Click anywhere on the main screen to start the music.';
-    if (this.src === 'builtin') return Music.songName ? `Now playing: ${Music.songName} 🎶` : 'Starting…';
+    if (this.src === 'builtin') return Music.songName ? `🎹 Now playing: ${Music.songName}` : 'Starting…';
     if (this.src === 'link') return this.link ? `Your ${this.service(this.link)} music plays in its own tab. Not hearing it? Click that tab and press play, then come back here.` : 'Paste a link from your music app above, then press Open.';
     const st = this.station === 'custom' ? { name: 'your radio stream' } : this.STATIONS.find(s => s.id === this.station) || this.STATIONS[0];
     if (this.audio && !this.audio.paused && this.audio.currentTime > 0) return `📻 Playing ${st.name} 🎶`;

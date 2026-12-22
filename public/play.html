@@ -28,7 +28,11 @@
 
   /* game */
   .topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .topbar .gifts { font-weight: 900; font-size: 20px; color: var(--gold); }
+  .topbar .gifts { font: inherit; font-weight: 900; font-size: 20px; color: var(--gold); background: none; border: 0; padding: 0; justify-self: start; text-align: center; }
+  .topbar .gifts.on { cursor: pointer; background: rgba(0,0,0,.28); border: 2px solid var(--gold); border-radius: 16px; padding: 7px 11px; animation: giftNudge 5s ease-in-out infinite; } .topbar .gifts small { display: none; } .topbar .gifts.on small { display: block; font-size: 11px; color: #fff; line-height: 1.1; } .topbar .gifts.wait { opacity: .55; animation: none; }
+  @keyframes giftNudge { 0%, 88%, 100% { transform: none; } 91%, 97% { transform: rotate(-7deg) scale(1.08); } 94% { transform: rotate(7deg) scale(1.12); } }
+  #elfLater { width: 100%; margin-top: 8px; font-size: 16px; color: #333; }
+  #elfTab { display: none; position: fixed; right: 0; top: 64px; z-index: 44; border: 4px solid var(--gold); border-right: 0; border-radius: 22px 0 0 22px; background: #1f7a3f; color: #fff; font: inherit; font-weight: 900; font-size: 13px; line-height: 1.1; padding: 8px 8px 8px 12px; animation: sugarShake .9s linear infinite; } #elfTab span { display: block; font-size: 34px; } #elfTab.show { display: block; }
   .topbar .me { text-align: right; font-weight: 800; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
   .callbox { text-align: center; }
   .callbox .ball { font-size: 110px; margin: 0 auto; }
@@ -110,7 +114,7 @@
   .sugarbar.show { display: block; }
   .sugarbar.me { font-size: 20px; animation: sugarShake .15s linear infinite; }
   .sugarbar b { font-size: 26px; display: block; font-family: var(--title); }
-  #card.sugar { pointer-events: none; animation: sugarShake .18s linear infinite; }
+  #card.sugar { animation: sugarShake .18s linear infinite; }
   #card.sugar .cell.on { background: #ff4fa3; border-color: #b0236b; }
   @keyframes sugarShake { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-3px, 2px) rotate(-.6deg); } 50% { transform: translate(3px, -2px) rotate(.6deg); } 75% { transform: translate(-2px, -2px); } }
 
@@ -225,7 +229,7 @@
 <!-- game -->
 <div class="screen" id="gameScreen">
   <div class="topbar">
-    <div class="gifts" id="gifts">🎁 0</div>
+    <button type="button" class="gifts" id="gifts">🎁 0</button>
     <div class="callbox">
       <div id="callBall"></div>
       <div class="lab" id="callLab"></div>
@@ -279,9 +283,15 @@
       <h3>Who gets the elf next? 😈</h3>
       <div class="targets" id="elfTargets"></div>
       <button class="btn ghost" id="elfSleep" style="margin-top:12px;width:100%;font-size:16px;color:#1f7a3f;border-color:#1f7a3f">📚 Put the elf on the shelf<br><small>(no one gets him… but you get a random penalty!)</small></button>
+      <button class="btn ghost" id="elfLater" type="button">⏳ Later, I’m playing!</button>
     </div>
   </div>
 </div>
+
+<button type="button" id="elfTab"><span>🧝</span>He’s still<br>here…</button>
+
+<!-- send a prank gift -->
+<div class="modal" id="giftModal"></div>
 
 <!-- mini games -->
 <div class="modal" id="mgModal">
@@ -309,6 +319,7 @@
 <script src="/doodles.js"></script>
 <script src="/nosleep.js"></script>
 <script src="/elf.js"></script>
+<script src="/pranks.js"></script>
 <script src="/tour.js"></script>
 <script src="/minigames.js"></script>
 <script>
@@ -447,7 +458,9 @@ function render(s) {
   if (followSeason(s.season)) return;
   state = s;
   const me = s.me;
-  $('gifts').textContent = `${s.giftsOn === false ? '🏆' : '🎁'} ${me.gifts}`;
+  const canPrank = !!(s.pranks && s.pranks.people.length), won = `${s.giftsOn === false ? '🏆' : '🎁'} ${me.gifts}`, giftKey = won + canPrank;
+  if ($('gifts').dataset.k !== giftKey) { $('gifts').dataset.k = giftKey; $('gifts').innerHTML = `${won}<small>Send a<br>silly gift!</small>`; $('gifts').classList.toggle('on', canPrank); }
+  Pranks.update(s, () => !!document.querySelector('.modal.show, .tour-bubble') || elfBusy || !!(state && state.berserk && state.berserk.isMe));
   $('meName').textContent = me.name;
   const faceKey = `${me.photoV}|${me.doodles.join(',')}`;
   if ($('meFaceImg').dataset.k !== faceKey) { $('meFaceImg').dataset.k = faceKey; $('meFaceImg').innerHTML = faceHTML(me, { size: '34px', doodles: [] }); } // your own phone never shows the elf's doodles
@@ -664,7 +677,7 @@ function showSugarBar() {
   if (!b) return;
   const left = Math.max(0, Math.ceil((sugarEnd - Date.now()) / 1000));
   bar.innerHTML = b.isMe
-    ? `<b>🍭 SUGAR RUSH! 🍬</b>The elf ate a mountain of candy canes and syrup and he's ON YOUR BOARD! Hands off… ${left}s`
+    ? `<b>🍭 SUGAR RUSH! 🍬</b>The elf ate a mountain of candy canes and syrup and he's ON YOUR BOARD! Quick, tap your numbers back! 👆 ${left}s`
     : `🍭 The sugar-rush elf is going wild on ${esc(b.name)}'s board! (${left}s)`;
 }
 setInterval(showSugarBar, 500);
@@ -752,12 +765,18 @@ function handleElf(s) {
     $('elfSleep').innerHTML = s.kids ? '📚 Put the elf on the shelf<br><small>(you’ll do a silly dare first!)</small>' : '📚 Put the elf on the shelf<br><small>(no one gets him… but you get a random penalty!)</small>';
     $('elfTargets').innerHTML = elf.targets.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<button class="btn" data-id="${t.id}">${esc(t.name)}</button>`).join('') +
       `<button class="btn gold rand" data-id="random">🎲 Surprise me (random)</button>`;
-    $('elfModal').classList.add('show');
+    $('elfModal').classList.toggle('show', elfLaterFor !== ev.id); $('elfTab').classList.toggle('show', elfLaterFor === ev.id); // "later": he waits at the edge of the screen while they play
     if (!$('elfModal').querySelector('.elfhead canvas')) ElfShow.put($('elfModal').querySelector('.elfhead'), 'talk', { w: 190, view: { h: 3.15, y: 1.45 } });
   } else if (!elfBusy) {
-    $('elfModal').classList.remove('show'); elfLetterFor = null;
+    $('elfModal').classList.remove('show'); $('elfTab').classList.remove('show'); elfLetterFor = null;
   }
 }
+let elfLaterFor = null;
+$('elfLater').onclick = () => { elfLaterFor = elfLetterFor; $('elfModal').classList.remove('show'); $('elfTab').classList.add('show'); };
+$('elfTab').onclick = () => { elfLaterFor = null; if (state) render(state); };
+$('gifts').onclick = () => { Sound.unlock(); if (state && state.pranks && state.pranks.people.length) Pranks.open(state); };
+Pranks.send = o => api('/api/prank', { code: CODE, playerId, ...o });
+setInterval(() => $('gifts').classList.toggle('wait', Pranks.readyAt > Date.now()), 500);
 $('elfSleep').onclick = async () => {
   const b = $('elfSleep'); b.disabled = true;
   try { await api('/api/elf/send', { code: CODE, playerId, targetId: 'sleep' }); }
@@ -797,16 +816,16 @@ $('card').addEventListener('click', e => {
   const el = e.target.closest('.cell[data-i]');
   if (!el || !state || state.me.pendingClaim || state.me.blackout) return;
   if (frozenUntil > Date.now()) { toast('🧊 Your board is frozen!'); return; }
-  if (state.berserk && state.berserk.isMe) { toast('🍭 Hands off! The sugar-rush elf has your board!'); return; }
+  const rush = !!(state.berserk && state.berserk.isMe); // sugar rush: tap away! (the elf has other plans)
   // kid helper: a number that hasn't been called can't be marked
   const i = +el.dataset.i;
-  if (helperOn() && !el.classList.contains('on') && !(state.drawn || []).includes(state.me.card[i])) {
+  if (!rush && helperOn() && !el.classList.contains('on') && !(state.drawn || []).includes(state.me.card[i])) {
     el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope');
     Sound.tone(220, 0.15, 'triangle', 0.15);
     toast('Not called yet! 👀 Listen for it!');
     return;
   }
-  if (helperOn() && !el.classList.contains('on')) Sound.tone(988, 0.12, 'sine', 0.15); // happy little blip
+  if ((rush || helperOn()) && !el.classList.contains('on')) Sound.tone(988, 0.12, 'sine', 0.15); // happy little blip
   el.classList.remove('callme', 'newest');
   el.classList.toggle('on');
   api('/api/mark', { code: CODE, playerId, idx: +el.dataset.i, help: helperOn() }).catch(err => toast(err.message));

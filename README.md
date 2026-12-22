@@ -154,8 +154,29 @@ The elf's giggles (`public/laugh`) are cut from "Child Laughing (wav file)" by O
 
 ## The caller's voice
 
-`public/voice` holds two recorded callers. Holly has everything: calls, announcements, insults and about 560 first names. Nick has the
-calls, announcements and names, and Holly says the rest. They were made with Kokoro (Apache 2.0, https://github.com/hexgrad/kokoro), a
+`public/voice` holds four recorded callers. Holly has everything: calls, announcements, insults and about 560 first names. Nick has the
+calls, announcements and names, and Holly says the rest. Poppy and Max are kids: they have everything except the 18+ and grown-up lines
+(Holly says those). The kids are grown-up voices reshaped with a child's pitch and throat size (`src/voice/kidify.py`). All of them were made with Kokoro (Apache 2.0, https://github.com/hexgrad/kokoro), a
 speech model, so they are lifelike but not recordings of a real person. `Rec` in `public/common.js` matches each line to its clip. A line
 with no clip (such as a host's own insults) is read only if the browser has a natural voice; otherwise it's just shown on the screen.
 After changing what the caller says, run `src/voice/script.js`, `rec.py` and `pack.py` again (they work in `/tmp/tts`).
+
+## Music
+
+The start-up music (`public/piano`) is a real grand piano: every note is a recording from the Salamander Grand Piano by Alexander Holm
+(CC BY 3.0, https://creativecommons.org/licenses/by/3.0/), played from written music by `src/piano/play.py`, with pedal, two hands and
+human timing. `src/piano/songs.py` has the arrangements. Silent Night, The First Noel, O Come All Ye Faithful, It Came Upon the Midnight
+Clear, Good King Wenceslas, What Child Is This and March of the Wooden Soldiers are played from Mutopia Project scores (CC0). Christmas
+radio is still in Settings.
+
+## Prank gifts
+
+Tapping the gift at the top left of a phone sends another phone one of ten quick pranks (`public/pranks.js`): gift wrap to scratch off,
+glitter, snow, tangled lights, upside down, reindeer slobber, box in a box, stinky socks, a whoopee cushion, too much cocoa. The server
+(`POST /api/prank`) spaces them out: 15 seconds between gifts you send, 25 seconds of peace after you get one, never while your bingo is
+being checked. Every prank clears itself within 13 seconds. The game master can switch them off in Settings → Elf.
+
+## Nothing stops the game
+
+The elf's drawings, the sugar rush and the dares show in the dock at the bottom right of the main screen. His talking is `Voice.chat`,
+which never blocks DRAW: the next call simply cuts him off (on AUTO x1 the caller waits for the joke; on x2 and x4 he doesn't).

@@ -161,20 +161,24 @@ const Sound = {
   ding() { this.tone(1318, 0.5, 'sine', 0.25); this.tone(1976, 0.6, 'sine', 0.12, 0.05); },
   good() { this.tone(880, 0.15, 'sine', 0.2); this.tone(1320, 0.25, 'sine', 0.15, 0.08); },
   bad() { this.tone(160, 0.5, 'sawtooth', 0.18); this.tone(110, 0.6, 'sawtooth', 0.18, 0.2); },
-  fanfare() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, 0.3, 'square', 0.08, i * 0.14)); },
-  jingle() { // the first bit of a jingle-bells style tune
-    const E = 659, G = 784, C = 523, D = 587, q = 0.16;
-    [[E,0],[E,1],[E,2.2],[E,3.4],[E,4.4],[E,5.6],[E,6.8],[G,7.8],[C,8.8],[D,9.8],[E,10.8]]
-      .forEach(([f, t]) => this.tone(f, 0.22, 'triangle', 0.22, t * q));
+  // short bits played on the real piano (public/piano/fx-*.mp3); load() fetches them ahead of time
+  fx: {},
+  async piano(k, vol = 0.8) {
+    try {
+      const f = this.fx[k] = this.fx[k] || fetch(`/piano/fx-${k}.mp3`).then(r => r.arrayBuffer()); if (!this.ctx) return;
+      const b = this.fx[k + '!'] = this.fx[k + '!'] || await this.ctx.decodeAudioData((await f).slice(0)), s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g).connect(this.ctx.destination); s.start();
+    } catch { delete this.fx[k]; }
   },
-  sad() { [392, 370, 349, 330].forEach((f, i) => this.tone(f, 0.45, 'triangle', 0.18, i * 0.35)); },
+  fanfare() { this.piano('fanfare'); },
+  jingle() { this.piano('jingle'); },
+  sad() { this.piano('sad'); },
 };
 
 // ---------- the computer reads balls out loud ----------
 // 🎙️ The recorded caller (public/voice): every number, announcement and insult, plus about 900 first names, said by a natural voice.
 // A line is matched to its recording by its words; a player's name inside it is said from its own clip, first.
 const Rec = {
-  who: localStorage.getItem('santaBingoCaller') || 'holly', people: { holly: 'Holly', nick: 'Nick' }, sets: {},
+  who: localStorage.getItem('santaBingoCaller') || 'holly', people: { holly: 'Holly', nick: 'Nick', poppy: 'Poppy (kid)', max: 'Max (kid)' }, sets: {},
   norm: t => t.normalize('NFD').toLowerCase().replace(/[^a-z0-9{}]/g, ''),
   get wanted() { return this.who in this.people; },
   names: () => [], // the page says who's playing
@@ -209,11 +213,12 @@ const Rec = {
     }
     return people.includes(t) ? this.name(t) : same ? [same] : null;
   },
+  halt: null, // cuts the clip that's playing short
   play(clip, rate) {
     return new Promise(done => {
       const url = URL.createObjectURL(clip.blob), a = this.now = new Audio(url); let over = false; a.playbackRate = rate; a.preservesPitch = true;
-      const end = () => { if (over) return; over = true; clearTimeout(guard); URL.revokeObjectURL(url); done(); }, guard = setTimeout(end, 2500 + (clip.blob.size / 4500) * 1000 / rate); // in case the browser never says it ended
-      a.onended = end; a.onerror = end; a.play().catch(end);
+      const end = () => { if (over) return; over = true; clearTimeout(guard); this.halt = null; URL.revokeObjectURL(url); done(); }, guard = setTimeout(end, 2500 + (clip.blob.size / 4500) * 1000 / rate); // in case the browser never says it ended
+      this.halt = () => { a.pause(); end(); }; a.onended = end; a.onerror = end; a.play().catch(end);
     });
   },
 };
@@ -246,12 +251,24 @@ const Voice = {
   pending: 0,
   idleAt: 0,
   queue: Promise.resolve(),
-  get busy() { return this.pending > 0; },
+  get busy() { return this.pending > 0; }, // the elf's chatter doesn't count: the game never waits for a joke
+  chatter: 0, cut: 0,
+  get talking() { return this.pending + this.chatter > 0; },
+  // a real call is coming: drop whatever joke is being told, mid-word if needed
+  hush() { if (!this.chatter) return; this.cut++; if (this.joking) { if (Rec.halt) Rec.halt(); if ('speechSynthesis' in window) speechSynthesis.cancel(); } },
+  chat(text, rate = 1) {
+    const parts = [].concat(text).filter(Boolean).map(t => Season.fix(t)), mine = this.cut;
+    if (!this.on || !parts.length || !(Rec.wanted || 'speechSynthesis' in window)) return Promise.resolve();
+    this.chatter++;
+    const run = this.queue.then(async () => { if (this.cut !== mine) return; this.joking = true; try { await this._line(parts, rate, () => this.cut !== mine); } finally { this.joking = false; } });
+    this.queue = run.catch(() => {});
+    return run.finally(() => { this.chatter--; this.chatAt = Date.now(); });
+  },
   // text: one line, or a list of pieces to say one after another
   say(text, rate = 1) {
     const parts = [].concat(text).filter(Boolean).map(t => Season.fix(t));
     if (!this.on || !parts.length || !(Rec.wanted || 'speechSynthesis' in window)) return Promise.resolve();
-    this.pending++;
+    this.hush(); this.pending++;
     const run = this.queue.then(() => this._line(parts, rate));
     this.queue = run.catch(() => {});
     return run.finally(() => {
@@ -259,14 +276,15 @@ const Voice = {
       if (!this.pending) { this.idleAt = Date.now(); if (this.onIdle) this.onIdle(); }
     });
   },
-  async _line(parts, rate) {
+  async _line(parts, rate, stop = () => false) {
     const late = ms => new Promise(r => setTimeout(r, ms, false)), browser = 'speechSynthesis' in window;
     if (!Rec.wanted || !(await Promise.race([Rec.load(), late(9000)]))) return browser ? this._speak(parts.join(' '), rate) : null;
     if (parts.some(t => !Rec.clips(t))) await Promise.race([Promise.all(Object.values(Rec.sets).map(s => s.ready.then(() => s.rest))), late(5000)]);
     if (!this.voice) this.pick();
     for (const t of parts) {
+      if (stop()) return;
       const c = Rec.clips(t);
-      if (c) for (const x of c) await Rec.play(x, rate);
+      if (c) for (const x of c) { if (stop()) return; await Rec.play(x, rate); }
       else if (browser && this.isNatural(this.voice)) await this._speak(t, rate); // not recorded (your own insults): only a natural computer voice may read it
       // otherwise it's just shown on the screen: better quiet than a robot
     }
@@ -317,13 +335,14 @@ LAUGHS.secs.forEach((_, i) => { LAUGHS.data[i] = fetch(`/laugh/${i + 1}.mp3`).th
 Sound.elfLaugh = function (vol = 0.55, pitch = 1) { // pitch > 1: faster and higher (the sugar rush)
   this.unlock(); const ctx = this.ctx; vol *= Sound.laughVol;
   let i; do { i = Math.floor(Math.random() * LAUGHS.secs.length); } while (i === LAUGHS.last); LAUGHS.last = i;
-  const rate = (pitch > 1 ? 1 + (pitch - 1) * 0.6 : 1) * (0.98 + Math.random() * 0.08), total = LAUGHS.secs[i] / rate;
+  // slowed down so it's low and sneaky, and it sags lower toward the end (only the sugar-rush elf is fast)
+  const rate = (pitch > 1 ? 1 + (pitch - 1) * 0.5 : 0.78) * (0.98 + Math.random() * 0.05), total = LAUGHS.secs[i] / (rate * 0.96);
   (async () => {
     const raw = LAUGHS.bufs[i] || await LAUGHS.data[i]; if (!raw || !ctx) return;
     const buf = LAUGHS.bufs[i] = raw instanceof ArrayBuffer ? await ctx.decodeAudioData(raw) : raw;
-    const src = ctx.createBufferSource(), g = ctx.createGain(), air = ctx.createBiquadFilter(); src.buffer = buf; src.playbackRate.value = rate; g.gain.value = Math.min(1.3, vol * 1.7);
-    air.type = 'highshelf'; air.frequency.value = 3500; air.gain.value = 3; src.connect(air).connect(g).connect(ctx.destination);
-    const d = ctx.createDelay(0.5), w = ctx.createGain(); d.delayTime.value = 0.085; w.gain.value = 0.16; g.connect(d).connect(w).connect(ctx.destination); // a hint of room
+    const src = ctx.createBufferSource(), g = ctx.createGain(), air = ctx.createBiquadFilter(); src.buffer = buf; src.playbackRate.setValueAtTime(rate * 1.06, ctx.currentTime); src.playbackRate.linearRampToValueAtTime(rate * 0.86, ctx.currentTime + total); g.gain.value = Math.min(1.3, vol * 1.7);
+    air.type = 'highshelf'; air.frequency.value = 3500; air.gain.value = pitch > 1 ? 3 : -1; src.connect(air).connect(g).connect(ctx.destination);
+    const d = ctx.createDelay(0.5), w = ctx.createGain(); d.delayTime.value = 0.13; w.gain.value = pitch > 1 ? 0.16 : 0.3; g.connect(d).connect(w).connect(ctx.destination); // a hint of room
     src.start();
   })().catch(() => {});
   this.laughing = true; clearTimeout(this.laughTimer); this.laughTimer = setTimeout(() => (this.laughing = false), (total + 0.5) * 1000);
