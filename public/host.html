@@ -19,7 +19,7 @@
   .joinchip .t b { font-size: 2.3vh; color: var(--gold); }
 
   .grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 1.5vw; min-height: 0; }
-  .left { display: grid; grid-template-rows: 1fr auto; gap: 1.2vh; min-height: 0; }
+  .left { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 1.2vh; min-height: 0; }
   .right { display: grid; grid-template-rows: 1fr; gap: 1.2vh; min-height: 0; }
 
   /* ball stage */
@@ -58,6 +58,7 @@
   .voicebox .vrow input[type=range] { width: 40%; height: auto; accent-color: var(--gold); }
   .voicebox h3 { font-family: var(--title); font-size: 4vh; margin: 2.4vh 0 1.2vh; color: var(--gold); }
   .side-btns .btn { white-space: nowrap; }
+  @media (max-width: 1800px) { .side-btns { grid-template-columns: repeat(4, auto); } .side-btns .btn { padding-left: 5px; padding-right: 5px; font-size: clamp(10.5px, .86vw, 15px); } }
 
   /* called board */
   .board { padding: 1.2vh; display: grid; grid-template-columns: 5.5vh repeat(15, minmax(0, 1fr)); gap: .5vh; }
@@ -211,10 +212,13 @@
   #sugar p { font-size: 3.6vh; font-weight: 900; margin: 0 auto; max-width: 70vw; }
   #sugar .tgt { margin-top: 2vh; font-size: 4.4vh; font-weight: 900; color: #ffe27a; }
   @keyframes sugarShake { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-4px, 3px) rotate(-1deg); } 50% { transform: translate(4px, -2px) rotate(1deg); } 75% { transform: translate(-3px, -3px) rotate(0); } }
-  #sugarLive { position: fixed; left: 1.2vw; bottom: 1.5vh; z-index: 45; width: 32vh; background: #2a0a2e; border: 4px solid #ff4fa3; border-radius: 16px; padding: 1vh; display: none; box-shadow: 0 0 30px rgba(255,79,163,.7); }
+  /* docked on the right, under everyone's names (like the SANTA BINGO check) */
+  #sugarLive { position: relative; z-index: 6; flex: none; align-self: center; width: min(44vh, 34vw); background: #2a0a2e; border: 4px solid #ff4fa3; border-radius: 16px; padding: 1vh; display: none; box-shadow: 0 0 30px rgba(255,79,163,.7); }
   #sugarLive.show { display: block; animation: sugarShake .2s linear infinite; }
   #sugarLive .t { font-weight: 900; color: #ffe27a; text-align: center; font-size: 2vh; margin-bottom: .6vh; }
-  #sugarLive .card { font-size: 1.6vh; }
+  #sugarLive .card { font-size: min(2.2vh, 1.7vw); width: 100%; }
+  body.sugaring .right > .scores { flex: 1 1 0; min-height: 0; }
+  body.checking #sugarLive { display: none; } /* a bingo check needs the spot more */
   #sugarLive .cell.on { background: #ff4fa3; color: white; }
   .msrc { display: grid; gap: 6px; margin: 6px 0 10px; text-align: left; }
   .msrc label { display: flex; gap: 8px; align-items: flex-start; font-weight: 800; font-size: 2vh; cursor: pointer; }
@@ -306,6 +310,11 @@
 .elfnap b { display: block; font-size: 34px; }
 .elfnap small { display: block; font-size: 22px; color: #c8102e; font-weight: 800; margin-top: 6px; }
 .elfnap .dare { font-size: 30px; color: #c8102e; font-weight: 900; margin-top: 8px; }
+/* what he has to say about them */
+.elfbubble { position: absolute; left: 50%; top: 100%; z-index: 3; margin-top: 2.2vh; width: max-content; max-width: 92vh; transform: translateX(-50%) rotate(-1deg); background: #fff; color: #a30d22; border: 5px solid var(--gold, #f2c14e); border-radius: 26px; padding: 1.8vh 3vh; font-size: 3.5vh; line-height: 1.25; font-weight: 900; text-align: center; box-shadow: 0 14px 34px rgba(0,0,0,.5); animation: bubbleIn .35s cubic-bezier(.3,1.6,.5,1); }
+.elfbubble::before { content: ''; position: absolute; right: 24%; bottom: 100%; border: 14px solid transparent; border-bottom-color: #fff; }
+.elfscene.corner .elfbubble { top: auto; bottom: 100%; margin: 0 0 2.2vh; left: auto; right: 0; transform: rotate(-1deg); } .elfscene.corner .elfbubble::before { bottom: auto; top: 100%; border-color: #fff transparent transparent; }
+@keyframes bubbleIn { from { opacity: 0; scale: .3; } }
 /* the elf drawing on someone's picture */
 .elfscene { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 95; background: #fff; color: #1f7a3f; border: 6px solid #2a9d4a;
   border-radius: 28px; padding: 2.4vh 3vw 2vh; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,.6); animation: sceneIn .4s ease-out; pointer-events: none; }
@@ -329,7 +338,7 @@
 @keyframes stagePop { from { transform: translateY(30vh) scale(.4); opacity: 0; } }
 .joinbox { position: relative; } #joinHost { position: absolute; right: -25vh; bottom: -5vh; pointer-events: none; z-index: 2; }
 #awardsHost { position: fixed; left: 1vw; bottom: 0; pointer-events: none; }
-#sugarLive .rider { position: absolute; left: 50%; bottom: calc(100% - 3vh); margin-left: -11vh; width: 22vh; height: 22vh; }
+#sugarLive .rider { position: absolute; right: 100%; bottom: 0; margin-right: -4vh; width: 22vh; height: 22vh; pointer-events: none; }
 .elfnap span:has(canvas) { margin: -1vh 0; }
 @keyframes sceneIn { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 @keyframes ftIn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
@@ -638,7 +647,7 @@
 <script src="/seasons.js"></script>
 <script src="/common.js"></script>
 <script src="/doodles.js"></script>
-<script>document.addEventListener('DOMContentLoaded', () => { const v = document.getElementById('verify'), r = document.querySelector('.right'); if (v && r) r.appendChild(v); });</script>
+<script>document.addEventListener('DOMContentLoaded', () => { const v = document.getElementById('verify'), r = document.querySelector('.right'); if (v && r) { r.appendChild(document.getElementById('sugarLive')); r.appendChild(v); } });</script>
 <script src="/elf.js"></script>
 <script src="/music.js"></script>
 <script src="/tunes.js"></script>
@@ -647,7 +656,6 @@ const CODE = location.pathname.split('/').pop().toUpperCase();
 const $ = id => document.getElementById(id);
 const giftIcon = () => (state && state.settings && state.settings.giftsOn === false ? '🏆' : '🎁');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXTRA_ROASTS = ['AGAIN?! Get your eyes checked!', 'Wow. Just wow.', 'The elves are laughing at you.', 'Somebody take away their eggnog.'];
 makeSnow(30);
 $('logo').innerHTML = santaLettersHTML() + ' <span style="color:white">Bingo</span>';
 document.querySelector('#joinOverlay h2').innerHTML = 'Scan to play<br>' + santaLettersHTML() + ' Bingo';
@@ -831,7 +839,7 @@ async function showBall(n, animate) {
   lab.classList.remove('hidden'); lab.classList.add('popLabel');
   Sound.ding();
   await Voice.ball(n, speed); // nothing else happens until the call is fully spoken
-  if (state && state.kids && speed < 4) await Voice.say(`${LETTERS[colOf(n)]}... ${n}. Look for ${n}!`, 0.9); // kids mode: say it twice
+  if (state && state.kids && speed < 4) await Voice.say([`${LETTERS[colOf(n)]}... ${n}!`, 'Look for it!'], 0.9); // kids mode: say it twice
   rolling = false;
   updateDrawBtn();
 }
@@ -897,13 +905,12 @@ async function runVerify(c, queued) {
       el.classList.add(st.ok ? 'ok' : 'wrong');
       if (!skip) st.ok ? Sound.good() : Sound.bad();
       if (!st.ok) {
-        const extras = c.extraRoasts && c.extraRoasts.length ? c.extraRoasts : EXTRA_ROASTS;
-        const msg = wrongs === 0 ? c.roast : extras[(wrongs - 1) % extras.length];
+        const msg = (wrongs === 0 ? c.roast : (c.extraRoasts || [])[wrongs - 1]) || ''; // one for each wrong square, never the same one twice in a game
         wrongs++;
         $('roast').innerHTML = state.kids ? `<span class="emoji">⭐</span>${st.label} wasn’t called yet!<br>${esc(c.roast || '')}` : `<span class="emoji">🤦</span>${st.label} was never called!<br>${esc(msg)}`;
         $('roast').style.display = 'block';
         $('roast').style.animation = 'none'; void $('roast').offsetWidth; $('roast').style.animation = '';
-        await Promise.all([wait(900), skip ? null : Voice.say(state.kids ? (wrongs === 1 ? `${st.label} wasn't called yet. Good try!` : '') : `${st.label} was never called! ${msg}`, 1.25)]);
+        await Promise.all([wait(900), skip ? null : Voice.say(state.kids ? (wrongs === 1 ? [`${LETTERS[colOf(st.num)]}... ${st.num}!`, "wasn't called yet. Good try!"] : '') : [`${LETTERS[colOf(st.num)]}... ${st.num}!`, 'was never called!', msg], 1.12)]);
       } else await wait(110);
     }
     if (!alive()) return;
@@ -943,7 +950,7 @@ async function runVerify(c, queued) {
   $('continueBtn').style.display = 'inline-block';
   if (!c.revealed) {
     if (c.verdict === 'false') { if (state.kids) elfStage('present', 5000, { who: 'santa', w: '40vh', view: { h: 3.7, y: 1.5 } }); else elfStage('laugh', 6000, { w: '38vh', view: { h: 3.5, y: 1.45 } }); Sound.sad(); Voice.say(state.kids ? `Not yet! Good try, ${c.name}! Keep listening!` : c.wrong ? `False Santa Bingo! No gift for you, ${c.name}!` : `Not a bingo yet. Nice try, ${c.name}!`); }
-    else { elfStage('cheer', 7500, { who: 'santa', hold: c.gift && c.gift.kind === 'none' ? 'trophy' : 'gift', w: '42vh', view: { h: 3.9, y: 1.62 } }); Sound.fanfare(); confetti(); const say = c.gift ? c.gift.say : `${c.name}, go pick a gift!`; Voice.say(c.verdict === 'blackout' ? `Blackout! ${say}` : `Ho ho ho! It's a real Santa Bingo! ${say}`); }
+    else { elfStage('cheer', 7500, { who: 'santa', hold: c.gift && c.gift.kind === 'none' ? 'trophy' : 'gift', w: '42vh', view: { h: 3.9, y: 1.62 } }); Sound.fanfare(); confetti(); const say = c.gift ? c.gift.say : `${c.name}, go pick a gift!`; Voice.say([c.verdict === 'blackout' ? 'Blackout!' : "Ho ho ho! It's a real Santa Bingo!", say]); }
     api('/api/host/revealed', { code: CODE, claimId: c.claimId }).catch(() => {});
   }
 }
@@ -1036,7 +1043,7 @@ async function showAwards() {
     els[i].classList.add('show');
     Sound.fanfare();
     const a = list[i];
-    Voice.say(`${a.t}... ${a.w.length ? joinNames(a.w) : a.none}`);
+    Voice.say([a.t, ...(a.w.length ? a.w.flatMap((n, k) => (k && k === a.w.length - 1 ? ['and', n] : [n])) : [a.none])]);
   }
   confetti(220);
 }
@@ -1084,7 +1091,7 @@ function renderElf(s) {
     elfLine = elfLine.then(async () => {
       await settle();
       if (state.elf && state.elf.event && state.elf.event.id !== ev.id) return; // he's already moved on: skip to the newest prank
-      const victim = { id: ev.to, name: ev.toName, photoV: ev.toPhotoV };
+      const victim = { id: ev.to, name: ev.toName, photoV: ev.toPhotoV, word: ev.word };
       const scene = document.createElement('div');
       scene.className = 'elfscene' + (state && state.claim ? ' corner' : '');
       // the drawing itself is silent: no captions, no voice, just the elf scribbling
@@ -1092,6 +1099,7 @@ function renderElf(s) {
       // no announcement: just a creepy giggle while he scribbles (who did he get?!)
       document.body.appendChild(scene);
       Sound.unlock();
+      const says = () => { if (!ev.insult || (state && !!state.kids !== !!ev.kids)) return 0; const b = document.createElement('div'); b.className = 'elfbubble'; b.textContent = ev.insult; scene.appendChild(b); return 1600 + ev.insult.length * 52; }; // his insult pops up when the picture is done; ms to read it
       const w = document.createElement('div'); w.className = 'artist';
       const a = ElfShow.put(w, 'run', { w: '84vh', h: '58vh', turn: -1.1, view: { h: 3.65, y: 1.5, x: -3.6 } });
       if (a) { // he runs up to the picture and draws on it, stroke by stroke, with his own pencil
@@ -1101,10 +1109,10 @@ function renderElf(s) {
         Faces.ready(victim, CODE); a.hold({ R: 'pencil' }); await slide(-1.42, 750);
         a.turn(-0.3).play('write'); await Faces.ready(victim, CODE, 2500);
         await drawInk(svg, svg.dataset.word ? 4200 : 3000, (x, y) => a.touch(x, y));
-        a.touch(null).hold(null).turn(0).play('laugh', { props: null }); const laugh = Sound.elfLaugh(); await sleep(Math.max(1700, laugh * 1000 - 500));
+        a.touch(null).hold(null).turn(0).play('laugh', { props: null }); const laugh = Sound.elfLaugh(), read = says(); await sleep(Math.max(1700, laugh * 1000 - 500, read));
         a.turn(1.1).play('run', { props: null }); await slide(-4.2, 700);
         await sleep(500); // one last good look
-      } else { const laugh = Sound.elfLaugh(); await sleep(Math.max(3600, laugh * 1000 + 800)); }
+      } else { const laugh = Sound.elfLaugh(); await sleep(2300); await sleep(Math.max(1300, laugh * 1000 - 1500, says())); }
       scene.classList.add('bye');
       setTimeout(() => scene.remove(), 500);
     });
@@ -1119,7 +1127,7 @@ function renderElf(s) {
         extra: `${nap.name} put the elf on the shelf... and he scribbled on their board!`,
         erase: `${nap.name} put the elf on the shelf... and he erased some of their marks!`,
         noreview: `${nap.name} put the elf on the shelf... and lost their review!`,
-        dare: `${nap.name} put the elf on the shelf! But first... ${nap.dare}`,
+        dare: [`${nap.name} put the elf on the shelf!`, 'But first...', nap.dare],
       }[nap.kind];
       const b = document.createElement('div');
       b.className = 'elfnap';
@@ -1159,10 +1167,10 @@ function showVoice() { $('voiceOnChk').checked = Voice.on; }
 function fillVoices() {
   const vs = Voice.list();
   if (!Voice.voice) Voice.pick();
-  $('voiceSel').innerHTML = vs.length ? vs.map(v => `<option value="${esc(v.name)}" ${Voice.voice && v.name === Voice.voice.name ? 'selected' : ''}>${Voice.isNatural(v) ? '⭐ ' : ''}${esc(v.name.replace(/^Microsoft /, ''))}</option>`).join('')
-    : '<option>No voices found</option>';
+  $('voiceSel').innerHTML = `<optgroup label="Recorded callers (best)">${Object.entries(Rec.people).map(([k, n]) => `<option value="rec:${k}" ${Rec.who === k ? 'selected' : ''}>🎙️ ${n}</option>`).join('')}</optgroup>` +
+    (vs.length ? `<optgroup label="Computer voices">${vs.map(v => `<option value="${esc(v.name)}" ${!Rec.wanted && Voice.voice && v.name === Voice.voice.name ? 'selected' : ''}>${esc(v.name.replace(/^Microsoft /, ''))}</option>`).join('')}</optgroup>` : '');
   const hasNatural = vs.some(v => /natural/i.test(v.name));
-  $('voiceTip').style.display = hasNatural ? 'none' : 'block';
+  $('voiceTip').style.display = hasNatural || Rec.wanted ? 'none' : 'block';
   $('voiceOnChk').checked = Voice.on;
 }
 $('voiceBtn').onclick = () => { fillVoices(); showMusic(); showGameSettings(); $('voiceOverlay').classList.add('show'); };
@@ -1173,8 +1181,9 @@ $('setTabs').addEventListener('click', e => {
   document.querySelectorAll('.setpage').forEach(pg => pg.classList.toggle('on', pg.dataset.p === b.dataset.t));
 });
 document.querySelector('.setpage[data-p="music"]').classList.add('on');
-$('voiceSel').onchange = () => { Voice.choose($('voiceSel').value); Voice.say('S... 12! Ho ho ho!'); };
-$('voiceTest').onclick = () => { const was = Voice.on; Voice.on = true; Voice.say('Ho ho ho! Next up... A... 20!'); Voice.on = was; };
+$('voiceSel').onchange = () => { const v = $('voiceSel').value, rec = v.startsWith('rec:'); Rec.who = rec ? v.slice(4) : 'computer'; localStorage.setItem('santaBingoCaller', Rec.who); if (!rec) Voice.choose(v); fillVoices(); Voice.say(['S... 12!', 'Ho ho ho!']); };
+Rec.names = () => (state ? state.players.map(p => p.name) : []); Rec.load();
+$('voiceTest').onclick = () => { const was = Voice.on; Voice.on = true; Voice.say(['Ho ho ho! Next up...', 'A... 20!']); Voice.on = was; };
 $('voiceOnChk').onchange = () => { Voice.on = $('voiceOnChk').checked; localStorage.setItem('santaBingoVoice', Voice.on ? 'on' : 'off'); showVoice(); };
 $('voiceClose').onclick = () => $('voiceOverlay').classList.remove('show');
 if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', () => { if ($('voiceOverlay').classList.contains('show')) fillVoices(); });
@@ -1572,20 +1581,28 @@ const SUGAR_LINES = [
   n => `Uh oh. The naughty elf just ate twelve candy canes, a whole bag of gumdrops, and drank an entire bottle of maple syrup. He is now on a sugar high like you have NEVER seen before... and he's heading straight for ${n}'s board!`,
   n => `Breaking news! The naughty elf broke into the candy jar, ate forty-seven candy canes, and washed it down with a bottle of syrup! He's on a sugar rush like you have never seen... and he just jumped onto ${n}'s board!`,
   n => `Oh no! Somebody let the elf have candy canes, cookies, AND pancake syrup! He's bouncing off the walls on a sugar high like you have never seen before... and he's landing on ${n}'s board!`,
+  n => `Emergency! The naughty elf drank the syrup, licked the frosting off nine cupcakes, and ate a gingerbread house, including the roof! He can't feel his face... and he's running straight at ${n}'s board!`,
+  n => `Everybody stay calm! The naughty elf found the hidden fudge. ALL of the hidden fudge! He's vibrating like a phone on a table... and he just cannonballed onto ${n}'s board!`,
+  n => `Bad news! The naughty elf mixed hot cocoa with energy drinks and a handful of sprinkles! His eyes are pointing two different ways... and both of them are looking at ${n}'s board!`,
+  n => `Oh boy! The naughty elf licked all the powdered donut crumbs off the counter and ate the box! He can hear colors now... and ${n}'s board is very loud!`,
+  n => `Hide the sugar! Too late! The naughty elf ate a pound of peppermint bark, and then the tree bark! He is out of control... and he's sliding into ${n}'s board!`,
+  n => `Attention! The naughty elf just chugged the maple syrup, the backup maple syrup, and a snow globe! He's glowing a little... and he's heading for ${n}'s board!`,
 ];
+let sugarLeft = [];
+const sugarLine = () => { if (!sugarLeft.length) sugarLeft = SUGAR_LINES.slice().sort(() => Math.random() - 0.5); return sugarLeft.pop(); }; // goes through all of them before any comes back
 function renderSugar(s) {
   const b = s.berserk;
   const id = b ? b.id : null;
   if (lastSugar !== undefined && id && id !== lastSugar) {
     // the big announcement
-    const line = (b.auto ? `Hold on! The naughty elf just caught ${b.name} tapping numbers that were never called! ` : '') + SUGAR_LINES[Math.floor(Math.random() * SUGAR_LINES.length)](b.name);
-    $('sugarText').textContent = '🍬 ' + line.replace(/\.\.\. and .*$/, '!').replace(/^Uh oh\. |^Breaking news! |^Oh no! /, '') + ' 🥞';
+    const caught = b.auto ? `Hold on! The naughty elf just caught ${b.name} tapping numbers that were never called!` : '', rush = sugarLine()(b.name), line = caught + ' ' + rush;
+    $('sugarText').textContent = '🍬 ' + line.trim().replace(/\.\.\. and .*$/, '!').replace(/^Uh oh\. |^Breaking news! |^Oh no! /, '') + ' 🥞';
     $('sugarTgt').textContent = `${b.auto ? '🕵️ Caught tapping numbers that were never called! ' : ''}➡️ ${b.name}'s board for ${state.settings.sugarSecs} seconds!`;
     $('sugar').classList.add('show');
     if (!$('sugarElf').querySelector('canvas')) ElfShow.put($('sugarElf'), 'sugar', { w: '40vh', view: { h: 4, y: 1.65 } });
     Sound.unlock(); Sound.elfLaugh(0.6, 1.45);
     const shownAt = Date.now();
-    Voice.say(line, 1.05).then(async () => {
+    Voice.say([caught, rush], 1).then(async () => {
       await sleep(Math.max(0, 8000 - (Date.now() - shownAt))); // keep it up long enough to read, even with no voice
       $('sugar').classList.remove('show'); Sound.elfLaugh(0.55, 1.7);
     });
@@ -1604,7 +1621,7 @@ function renderSugar(s) {
   // live view of the victim's board on the TV while he goes wild
   const live = $('sugarLive');
   const p = b && state.players.find(x => x.id === b.pid);
-  live.classList.toggle('show', !!p);
+  live.classList.toggle('show', !!p); document.body.classList.toggle('sugaring', !!p);
   if (p) {
     if (!live.querySelector('.rider') && ElfShow.ready) { const r = document.createElement('div'); r.className = 'rider'; live.appendChild(r); ElfShow.put(r, 'sugar', { w: '22vh', view: { h: 4, y: 1.65 } }); }
     $('sugarLiveT').textContent = `🍭 Sugar-rush elf on ${p.name}'s board · ${Math.max(0, Math.ceil(b.left / 1000))}s`;

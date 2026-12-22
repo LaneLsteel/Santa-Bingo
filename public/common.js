@@ -171,6 +171,49 @@ const Sound = {
 };
 
 // ---------- the computer reads balls out loud ----------
+// 🎙️ The recorded caller (public/voice): every number, announcement and insult, plus about 900 first names, said by a natural voice.
+// A line is matched to its recording by its words; a player's name inside it is said from its own clip, first.
+const Rec = {
+  who: localStorage.getItem('santaBingoCaller') || 'holly', people: { holly: 'Holly', nick: 'Nick' }, sets: {},
+  norm: t => t.normalize('NFD').toLowerCase().replace(/[^a-z0-9{}]/g, ''),
+  get wanted() { return this.who in this.people; },
+  names: () => [], // the page says who's playing
+  load() { // resolves true when the calls can be spoken; the insults and names keep loading behind them
+    if (!this.wanted) return Promise.resolve(false); if (this.who !== 'holly') this.get('holly'); // anything he didn't record, she says
+    return this.get(this.who);
+  },
+  get(w) {
+    const had = this.sets[w]; if (had) return had.ready;
+    const st = this.sets[w] = { idx: null, bin: {} };
+    st.ready = (async () => {
+      const j = await (await fetch(`/voice/${w}.json`, { cache: 'no-cache' })).json(), get = async k => { const r = await fetch(`/voice/${w}-${k}.bin?v=${j.v}`); if (!r.ok) throw Error('voice ' + r.status); st.bin[k] = await r.blob(); };
+      st.idx = j.packs; await get('calls'); st.rest = Promise.all(Object.keys(j.packs).filter(k => k !== 'calls').map(k => get(k).catch(() => {}))); return true;
+    })().catch(() => { delete this.sets[w]; return false; });
+    return st.ready;
+  },
+  find(k, only) { const st = this.sets[this.as]; if (!st || !st.idx) return null; for (const p in st.idx) if ((!only || p === only) && Object.hasOwn(st.idx[p], k) && st.bin[p]) { const [a, n, first] = st.idx[p][k]; return { blob: st.bin[p].slice(a, a + n, 'audio/mpeg'), first }; } return null; },
+  name(n) { const w = n.trim().split(/\s+/), c = w.map(x => this.find(this.norm(x), 'names')); return c.length && c.every(Boolean) ? c : c[0] ? [c[0]] : null; }, // "Uncle Bob", or just "Mike" from "Mike Smith"
+  // the clips for one piece of a line, or null if it was never recorded
+  clips(t) { for (this.as of new Set([this.who, 'holly'])) { const c = this.match(t); if (c) return c; } return null; },
+  match(t) {
+    const call = t.match(/^([A-Z])\.\.\. (\d+)!?$/);
+    if (call) { const n = +call[2], c = colOf(n), whole = LETTERS === 'SANTA' && this.find(('santa'[c] + (c === 1 || c === 4 ? c : '') + n).toLowerCase()); if (whole) return [whole]; const a = this.find('letter' + call[1].toLowerCase()), b = this.find('n' + n); return a && b ? [a, b] : null; }
+    const same = this.find(this.norm(t)); if (same && !same.first) return [same];
+    const people = this.names().filter(n => n && t.includes(n)).sort((a, b) => b.length - a.length);
+    for (const n of people) {
+      const k = this.norm(t.split(n).join('{name}')), who = this.name(n), named = who && this.find(k + '+'); if (named) return [...who, named];
+      const any = this.find(k); if (any) return any.first && who ? [...who, any] : [any];
+    }
+    return people.includes(t) ? this.name(t) : same ? [same] : null;
+  },
+  play(clip, rate) {
+    return new Promise(done => {
+      const url = URL.createObjectURL(clip.blob), a = this.now = new Audio(url); let over = false; a.playbackRate = rate; a.preservesPitch = true;
+      const end = () => { if (over) return; over = true; clearTimeout(guard); URL.revokeObjectURL(url); done(); }, guard = setTimeout(end, 2500 + (clip.blob.size / 4500) * 1000 / rate); // in case the browser never says it ended
+      a.onended = end; a.onerror = end; a.play().catch(end);
+    });
+  },
+};
 const Voice = {
   on: localStorage.getItem('santaBingoVoice') !== 'off',
   voice: null,
@@ -201,16 +244,29 @@ const Voice = {
   idleAt: 0,
   queue: Promise.resolve(),
   get busy() { return this.pending > 0; },
+  // text: one line, or a list of pieces to say one after another
   say(text, rate = 1) {
-    text = Season.fix(text);
-    if (!this.on || !('speechSynthesis' in window)) return Promise.resolve();
+    const parts = [].concat(text).filter(Boolean).map(t => Season.fix(t));
+    if (!this.on || !parts.length || !(Rec.wanted || 'speechSynthesis' in window)) return Promise.resolve();
     this.pending++;
-    const run = this.queue.then(() => this._speak(text, rate));
+    const run = this.queue.then(() => this._line(parts, rate));
     this.queue = run.catch(() => {});
     return run.finally(() => {
       this.pending--;
       if (!this.pending) { this.idleAt = Date.now(); if (this.onIdle) this.onIdle(); }
     });
+  },
+  async _line(parts, rate) {
+    const late = ms => new Promise(r => setTimeout(r, ms, false)), browser = 'speechSynthesis' in window;
+    if (!Rec.wanted || !(await Promise.race([Rec.load(), late(9000)]))) return browser ? this._speak(parts.join(' '), rate) : null;
+    if (parts.some(t => !Rec.clips(t))) await Promise.race([Promise.all(Object.values(Rec.sets).map(s => s.ready.then(() => s.rest))), late(5000)]);
+    if (!this.voice) this.pick();
+    for (const t of parts) {
+      const c = Rec.clips(t);
+      if (c) for (const x of c) await Rec.play(x, rate);
+      else if (browser && this.isNatural(this.voice)) await this._speak(t, rate); // not recorded (your own insults): only a natural computer voice may read it
+      // otherwise it's just shown on the screen: better quiet than a robot
+    }
   },
   async whenIdle() { while (this.pending) await this.queue; },
   _speak(text, rate) {
@@ -234,7 +290,7 @@ const Voice = {
   ball(n, speed = 1) {
     const extras = ['Ho ho ho! ', 'Next up! ', 'Here it comes! ', 'Oh oh oh! ', ''];
     const pre = Math.random() < 0.2 && speed < 2 ? extras[Math.floor(Math.random() * extras.length)] : '';
-    return this.say(`${pre}${LETTERS[colOf(n)]}... ${n}!`, speed >= 4 ? 1.3 : speed >= 2 ? 1.15 : 1);
+    return this.say([pre, `${LETTERS[colOf(n)]}... ${n}!`], speed >= 4 ? 1.3 : speed >= 2 ? 1.15 : 1);
   },
 };
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => Voice.pick();
@@ -251,79 +307,23 @@ Sound.sneak = function () {
 };
 
 Sound.laughVol = (() => { try { const v = parseFloat(localStorage.getItem('santaBingoLaughVol')); return isNaN(v) ? 1 : v; } catch { return 1; } })();
-// creepy little-elf giggle ("hee-hee-hee-hee... heh-heh... heeeee") made live in the browser, with an echo.
+// The elf's giggle: real recordings of kids laughing (public/laugh, credits in README and on /elf), never the same one twice in a row.
 // Returns how long it lasts in seconds. Sound.laughing stays true while it plays (the music ducks under it).
-Sound.elfLaugh = function (vol = 0.55, pitch = 1) { // pitch > 1: faster and higher (the sugar-rush elf)
-  vol *= Sound.laughVol; // the giggle volume from ⚙️ Settings
-  this.unlock();
-  const ctx = this.ctx, t0 = ctx.currentTime + 0.05;
-  // the giggle: [start (s), length (s), pitch (Hz)]
-  const syl = [];
-  let t = 0;
-  [880, 850, 820, 800, 770, 745, 720].forEach((f, i) => { syl.push([t, 0.085, f]); t += 0.125 - i * 0.004; });
-  t += 0.32;
-  [560, 540, 525].forEach(f => { syl.push([t, 0.11, f]); t += 0.19; });
-  t += 0.12;
-  syl.push([t, 0.95, 640]); // the long, sinister "heeeeee"
-  if (pitch !== 1) syl.forEach(x => { x[0] /= pitch; x[1] /= pitch; x[2] *= pitch; });
-  const total = syl[syl.length - 1][0] + syl[syl.length - 1][1];
-
-  const out = ctx.createGain(); out.gain.value = vol * 0.55; out.connect(ctx.destination);
-  // echo, so it sounds like it's coming from somewhere in the room
-  const wet = ctx.createGain(); wet.gain.value = 0.5; wet.connect(out);
-  [[0.19, 0.4], [0.31, 0.3]].forEach(([dt, fb]) => {
-    const d = ctx.createDelay(1); d.delayTime.value = dt;
-    const g = ctx.createGain(); g.gain.value = fb;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
-    wet.connect(d); d.connect(lp).connect(g).connect(d); lp.connect(out);
-  });
-  // a little grit
-  const shaper = ctx.createWaveShaper(); const curve = new Float32Array(1024);
-  for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(2.2 * x); }
-  shaper.curve = curve;
-  const mix = ctx.createGain(); mix.gain.value = 0.9;
-  shaper.connect(mix); mix.connect(out); mix.connect(wet);
-  // vowel "eh/ee" shaped for a tiny creature's mouth
-  const env = ctx.createGain(); env.gain.value = 0;
-  [[690, 4, 1], [2390, 9, 0.7], [3220, 11, 0.45]].forEach(([f, q, g]) => {
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
-    const gg = ctx.createGain(); gg.gain.value = g * 2.2; env.connect(bp).connect(gg).connect(shaper);
-  });
-  // the voice: a buzzy tone, plus a ghostly one an octave lower that slowly beats against it
-  const v1 = ctx.createOscillator(); v1.type = 'sawtooth';
-  const v2 = ctx.createOscillator(); v2.type = 'triangle';
-  const g2 = ctx.createGain(); g2.gain.value = 0.45;
-  v1.connect(env); v2.connect(g2).connect(env);
-  const vib = ctx.createOscillator(); vib.frequency.value = 9;
-  const vibAmt = ctx.createGain(); vibAmt.gain.value = 22;
-  vib.connect(vibAmt); vibAmt.connect(v1.frequency);
-  const vib2 = ctx.createGain(); vib2.gain.value = 11; vib.connect(vib2); vib2.connect(v2.frequency);
-  // breathy "h" at the start of every giggle
-  const nb = ctx.createBuffer(1, ctx.sampleRate * 0.12, ctx.sampleRate), nd = nb.getChannelData(0);
-  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-  syl.forEach(([s, len, f], i) => {
-    const a = t0 + s, last = i === syl.length - 1;
-    v1.frequency.setValueAtTime(f, a);
-    v2.frequency.setValueAtTime(f / 2 + 2.5, a);
-    if (last) { // rises, then slides down and fades away
-      v1.frequency.linearRampToValueAtTime(f * 1.18, a + 0.3); v1.frequency.exponentialRampToValueAtTime(f * 0.62, a + len);
-      v2.frequency.linearRampToValueAtTime(f * 0.59 + 2.5, a + 0.3); v2.frequency.exponentialRampToValueAtTime(f * 0.31 + 2.5, a + len);
-      env.gain.setValueAtTime(0.0001, a); env.gain.linearRampToValueAtTime(0.5, a + 0.03);
-      env.gain.setValueAtTime(0.5, a + 0.35); env.gain.exponentialRampToValueAtTime(0.0001, a + len);
-    } else {
-      v1.frequency.exponentialRampToValueAtTime(f * 0.86, a + len);
-      env.gain.setValueAtTime(0.0001, a); env.gain.linearRampToValueAtTime(1, a + 0.012);
-      env.gain.exponentialRampToValueAtTime(0.0001, a + len);
-    }
-    const n = ctx.createBufferSource(); n.buffer = nb;
-    const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 3200; hp.Q.value = 0.8;
-    const ng = ctx.createGain(); ng.gain.setValueAtTime(0.0001, a - 0.03); ng.gain.linearRampToValueAtTime(0.22, a - 0.01); ng.gain.exponentialRampToValueAtTime(0.0001, a + 0.04);
-    n.connect(hp).connect(ng).connect(mix); n.start(a - 0.03); n.stop(a + 0.06);
-  });
-  [v1, v2, vib].forEach(o => { o.start(t0); o.stop(t0 + total + 0.05); });
-  setTimeout(() => out.disconnect(), (total + 2.5) * 1000); // let the echo ring out first
-  this.laughing = true; clearTimeout(this.laughTimer);
-  this.laughTimer = setTimeout(() => (this.laughing = false), (total + 1.2) * 1000);
+const LAUGHS = { secs: [2.43, 2.2, 2.26, 1, 1.88, 1.5], data: [], bufs: [], last: -1 };
+LAUGHS.secs.forEach((_, i) => { LAUGHS.data[i] = fetch(`/laugh/${i + 1}.mp3`).then(r => r.arrayBuffer()).catch(() => null); });
+Sound.elfLaugh = function (vol = 0.55, pitch = 1) { // pitch > 1: faster and higher (the sugar rush)
+  this.unlock(); const ctx = this.ctx; vol *= Sound.laughVol;
+  let i; do { i = Math.floor(Math.random() * LAUGHS.secs.length); } while (i === LAUGHS.last); LAUGHS.last = i;
+  const rate = (pitch > 1 ? 1 + (pitch - 1) * 0.6 : 1) * (0.98 + Math.random() * 0.08), total = LAUGHS.secs[i] / rate;
+  (async () => {
+    const raw = LAUGHS.bufs[i] || await LAUGHS.data[i]; if (!raw || !ctx) return;
+    const buf = LAUGHS.bufs[i] = raw instanceof ArrayBuffer ? await ctx.decodeAudioData(raw) : raw;
+    const src = ctx.createBufferSource(), g = ctx.createGain(), air = ctx.createBiquadFilter(); src.buffer = buf; src.playbackRate.value = rate; g.gain.value = Math.min(1.3, vol * 1.7);
+    air.type = 'highshelf'; air.frequency.value = 3500; air.gain.value = 3; src.connect(air).connect(g).connect(ctx.destination);
+    const d = ctx.createDelay(0.5), w = ctx.createGain(); d.delayTime.value = 0.085; w.gain.value = 0.16; g.connect(d).connect(w).connect(ctx.destination); // a hint of room
+    src.start();
+  })().catch(() => {});
+  this.laughing = true; clearTimeout(this.laughTimer); this.laughTimer = setTimeout(() => (this.laughing = false), (total + 0.5) * 1000);
   return total;
 };
 

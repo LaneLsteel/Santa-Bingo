@@ -37,10 +37,10 @@ function skinMat(opts = {}) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       #if NUM_DIR_LIGHTS > 0
         float nl = dot(normal, directionalLights[0].direction);
-        totalEmissiveRadiance += diffuseColor.rgb * vec3(0.46, 0.13, 0.06) * smoothstep(-0.55, 0.05, nl) * (1.0 - smoothstep(0.05, 0.6, nl));
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(0.34, 0.1, 0.05) * smoothstep(-0.55, 0.05, nl) * (1.0 - smoothstep(0.05, 0.6, nl));
       #endif
       float rimF = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
-      totalEmissiveRadiance += vec3(0.5, 0.3, 0.2) * rimF * smoothstep(-0.4, 0.9, normal.y + normal.x * 0.3) * 0.55;`);
+      totalEmissiveRadiance += vec3(0.5, 0.3, 0.2) * rimF * smoothstep(-0.4, 0.9, normal.y + normal.x * 0.3) * 0.4;`);
   };
   return m;
 }
@@ -53,10 +53,6 @@ function cloth(kind, rx, ry) {
     x.putImageData(im, 0, 0); bumps[kind] = c;
   }
   const t = new CanvasTexture(bumps[kind]); t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(rx, ry); return t;
-}
-function strands() { // fine streaks along each curl
-  const c = document.createElement('canvas'); c.width = 128; c.height = 8; const x = c.getContext('2d'); let r = 5; for (let i = 0; i < 128; i++) { r = (r * 16807) % 2147483647; const q = 200 + 55 * (0.55 * (0.5 + 0.5 * Math.sin(i * 0.49)) + 0.45 * (r % 1000) / 1000); x.fillStyle = `rgb(${q},${q * 0.97},${q * 0.92})`; x.fillRect(i, 0, 1, 8); }
-  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.wrapS = RepeatWrapping; t.anisotropy = 4; return t;
 }
 function plaid(rx, ry) { // red and black buffalo check
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#d42a30'; x.fillRect(0, 0, 128, 128);
@@ -152,13 +148,15 @@ function kidAt(d, k = 1) {
   const ch = Math.exp(-(((ax - 0.52) / 0.27) ** 2 + ((d.y + 0.42) / 0.26) ** 2)) * smooth(0, 0.5, d.z); p.addScaledVector(d, 0.05 * ch); // cheeks
   p.addScaledVector(d, 0.022 * Math.exp(-((ax / 0.2) ** 2 + ((d.y + 0.83) / 0.13) ** 2)) * smooth(0, 0.3, d.z)); // chin
   p.z -= 0.022 * Math.exp(-(((ax - 0.39) / 0.2) ** 2 + ((d.y - 0.02) / 0.2) ** 2)) * smooth(0, 0.5, d.z); // the eyes sit in a little
+  const fz = smooth(0.2, 0.8, d.z), g = (x, y, wx, wy) => Math.exp(-(((ax - x) / wx) ** 2 + ((d.y - y) / wy) ** 2)) * fz;
+  const blob = (x, y, wx, wy) => Math.exp(-Math.pow(((ax - x) / wx) ** 2 + ((d.y - y) / wy) ** 2, 1.55)) * fz; // rounder than a plain bump
+  p.z += 0.082 * blob(0, -0.225, 0.128, 0.105) + 0.03 * blob(0.105, -0.255, 0.062, 0.062) + 0.022 * g(0, -0.05, 0.085, 0.16) - 0.014 * g(0.052, -0.325, 0.03, 0.022) - 0.007 * g(0, -0.42, 0.035, 0.05); // round tip, wings, bridge, nostrils, the little groove
+  p.y += 0.012 * g(0, -0.24, 0.1, 0.08); // turned up
+  p.z += 0.016 * g(0.36, 0.2, 0.22, 0.09); // brow
   return p.multiplyScalar(k);
 }
 // how his face moves: smiling lifts the cheeks, opening his mouth drops his jaw
-function faceMove(p, out, smile, open) {
-  const f = smooth(0, 0.25, p.z), ax = Math.abs(p.x), ck = Math.exp(-(((ax - 0.29) / 0.13) ** 2 + ((p.y + 0.17) / 0.12) ** 2)) * f, jw = smooth(-0.12, -0.42, p.y) * f;
-  return out.set(p.x * (1 + ck * smile * 0.05 - jw * open * 0.05), p.y + ck * smile * 0.045 - jw * open * 0.085, p.z + ck * smile * 0.032 - jw * open * 0.02);
-}
+function faceWeights(p) { const f = smooth(0, 0.25, p.z), ax = Math.abs(p.x); return [Math.exp(-(((ax - 0.29) / 0.13) ** 2 + ((p.y + 0.17) / 0.12) ** 2)) * f, smooth(-0.14, -0.42, p.y) * f]; }
 const shadowed = m => { m.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); return m; };
 const sphere = (r, mat, sx = 1, sy = 1, sz = 1, w = 24, h = 18) => { const m = new Mesh(new SphereGeometry(r, w, h), mat); m.scale.set(sx, sy, sz); return m; };
 
@@ -171,9 +169,18 @@ function bell(r) {
 
 // soft lumpy fur trim (Santa)
 const FUR = () => paintMat({ color: '#fff8ee', roughness: 0.95 });
-function furRing(r, t, sx = 1, sz = 1) {
+// lots of tiny hairs standing on a surface: at(u, v) -> [point, direction]
+function fuzz(n, len, wide, at, tint = ['#cfc4b8', '#ffffff']) {
+  const pos = new Float32Array(n * 9 * 3), nor = new Float32Array(n * 9 * 3), col = new Float32Array(n * 9 * 3), a = c3(tint[0]), b = c3(tint[1]); let r = 9; const R = () => (r = (r * 16807) % 2147483647) / 2147483647, X = V(), Y = V(), tip = V(), q = V(), c = new Color();
+  for (let i = 0; i < n; i++) {
+    const [p, d] = at(R(), R()); d.add(V(R() - 0.5, R() - 0.62, R() - 0.5).multiplyScalar(0.95)).normalize(); const L = len * (0.6 + R() * 0.8); X.set(d.y, d.z, d.x).cross(d).normalize(); Y.crossVectors(d, X); tip.copy(p).addScaledVector(d, L);
+    for (let k = 0; k < 3; k++) for (let m = 0; m < 3; m++) { const j = (i * 9 + k * 3 + m) * 3; if (m === 2) q.copy(tip); else { const t = ((k + m) / 3) * 6.283; q.copy(p).addScaledVector(X, Math.cos(t) * wide).addScaledVector(Y, Math.sin(t) * wide); } q.toArray(pos, j); const t = ((k + 0.5) / 3) * 6.283; X.clone().multiplyScalar(Math.cos(t) * 0.5).addScaledVector(Y, Math.sin(t) * 0.5).add(d).normalize().toArray(nor, j); c.copy(a).lerp(b, m === 2 ? 1 : 0.35 + R() * 0.3).toArray(col, j); }
+  }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('color', new BufferAttribute(col, 3)); const m = new Mesh(g, paintMat({ roughness: 0.95 })); m.receiveShadow = true; return m;
+}
+function furRing(r, t, sx = 1, sz = 1, hairs = 0) {
   const g = surf(r > 0.3 ? 72 : 44, r > 0.3 ? 14 : 9, (u, v) => { const a = u * Math.PI * 2, b = v * Math.PI * 2, l = 1 + 0.13 * Math.sin(a * 13 + Math.sin(b * 2) * 1.2) * Math.sin(b * 1 + a * 5) + 0.05 * Math.sin(a * 29 + b * 3); const q = r + Math.cos(b) * t * l; return V(Math.sin(a) * q * sx, Math.sin(b) * t * l, Math.cos(a) * q * sz); });
-  return shadowed(new Mesh(g, FUR()));
+  const m = shadowed(new Mesh(g, FUR())); if (hairs) m.add(fuzz(hairs, t * 0.44, t * 0.045, (u, v) => { const a = u * 6.283, b = v * 6.283, q = r + Math.cos(b) * t * 0.98; return [V(Math.sin(a) * q * sx, Math.sin(b) * t * 0.98, Math.cos(a) * q * sz), V(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b))]; })); return m;
 }
 // ---------- the whole character: 'elf' or 'santa' (same joints, same moves, different clothes) ----------
 export class ElfModel {
@@ -184,7 +191,7 @@ export class ElfModel {
     this.root = new Group(); s.add(this.root);
     this.mat = paintMat(); this.mat2 = paintMat({ side: DoubleSide });
     this.body = new Group(); this.root.add(this.body); // pivot at the hips
-    this.hs = SA ? 1 : 1.2; // little kid, big head
+    this.hs = SA ? 1 : 1.1; // little kid, biggish head
     SA ? this.santaTorso() : this.kidTorso(); SA ? this.buildHead() : this.kidHead(); this.buildHat(); this.buildLimbs(); this.buildProps(); this.buildFloor(); this.buildLights();
     this.camera = new PerspectiveCamera(20, 1, 0.1, 60);
   }
@@ -224,35 +231,40 @@ export class ElfModel {
     // plaid scarf-collar with a soft fur neck
     const pts = 6, cf = (u, v, d = 0) => { const a = u * TAU, k = tri(u * pts + 0.5), o = 1 - v, r = 0.14 + o * (0.24 + 0.07 * k); return V(Math.sin(a) * r, 0.735 - o * o * (0.16 + 0.1 * k) - d, Math.cos(a) * r * 0.97); };
     const col = surf(96, 12, (u, v) => cf(u, v)); paint(col, shade('#9c1420', '#ec3b38', 0.48, 0.74)); b.add(shadowed(new Mesh(col, paintMat({ side: DoubleSide, roughness: 0.92, bumpMap: cloth('felt', 8, 2), bumpScale: 1.6 })))); b.add(ring(u => cf(u, 0), 0.019, 121));
-    const neck = furRing(0.2, 0.062, 1.05, 1); neck.position.y = 0.715; b.add(neck);
+    const neck = furRing(0.2, 0.06, 1.05, 1, 700); neck.position.y = 0.715; b.add(neck);
     for (const i of [0, 1, 5]) { const a = (i / pts) * TAU, q = bell(0.04); q.position.set(Math.sin(a) * 0.455, 0.44, Math.cos(a) * 0.45); b.add(q); }
   }
 
   // a cartoon of a real little boy: blond curls, big brown eyes, chubby pink cheeks, button nose, tiny teeth
   kidHead() {
-    const h = this.head = new Group(); this.body.add(h); h.position.y = 0.67; const g = this.headIn = new Group(); g.scale.setScalar(this.hs); g.position.y = 0.5; h.add(g);
+    const h = this.head = new Group(); this.body.add(h); h.position.y = 0.67; const g = this.headIn = new Group(); g.scale.setScalar(this.hs); g.position.y = 0.46; h.add(g);
     const TAU = Math.PI * 2, base = c3('#ffcfae'), deep = c3('#f7b592'), light = c3('#ffe3cc'), pink = c3('#ff8f80'), skin = this.skin = skinMat(), dirOf = (a, p) => V(Math.sin(a) * Math.cos(p), Math.sin(p), Math.cos(a) * Math.cos(p));
     const tone = p => { const ax = Math.abs(p.x), c = base.clone().lerp(light, 0.55 * smooth(0, 0.35, p.y)).lerp(deep, 0.5 * smooth(-0.2, -0.5, p.y)); const k = Math.exp(-(((ax - 0.31) / 0.125) ** 2 + ((p.y + 0.165) / 0.1) ** 2)) * smooth(0, 0.3, p.z); return c.lerp(pink, 0.6 * k); };
-    const skull = surf(72, 50, (u, v) => kidAt(dirOf(u * TAU, (v - 0.5) * Math.PI))); paint(skull, tone); const head = shadowed(new Mesh(skull, skin)); g.add(head);
-    // button nose, turned up a little
-    const nb = sphere(0.062, null, 1.12, 0.92, 0.95, 28, 20); nb.geometry = paint(nb.geometry.clone(), shade('#f09a78', '#ffd2b4', -0.055, 0.045)); nb.material = skin; nb.position.set(0, -0.112, 0.512); nb.rotation.x = -0.25; g.add(shadowed(nb)); this.nose = nb; this.noseBase = [1.12, 0.92, 0.95];
+    const turn = u => TAU * (u - 0.66 * Math.sin(TAU * u) / TAU); // more detail toward the front
+    const skull = surf(92, 74, (u, v) => { const q = v * 2 - 1; return kidAt(dirOf(turn(u), (0.62 * q + 0.38 * q * Math.abs(q)) * Math.PI / 2 - 0.0)); }); { const t = skull.attributes.uv; for (let i = 0; i < t.count; i++) { const a = turn(t.getX(i)) / TAU; t.setXY(i, a + 0.5, t.getY(i)); } }
+    const tone2 = p => { const c = tone(p), ax = Math.abs(p.x), n = Math.exp(-(((ax - 0.028) / 0.015) ** 2 + ((p.y + 0.153) / 0.009) ** 2)) * smooth(0.42, 0.5, p.z), tip = Math.exp(-((ax / 0.05) ** 2 + ((p.y + 0.108) / 0.04) ** 2)) * smooth(0.45, 0.54, p.z), sock = Math.exp(-(((ax - 0.188) / 0.13) ** 2 + ((p.y - 0.03) / 0.09) ** 2)) * smooth(0.2, 0.4, p.z); return c.lerp(c3('#e8886a'), 0.22 * sock).lerp(pink, 0.32 * tip).lerp(c3('#b4604c'), 0.7 * n); };
+    paint(skull, tone2); this.skinTex(skin); const head = shadowed(new Mesh(skull, skin)); g.add(head);
+    this.nose = new Object3D(); this.noseBase = [1, 1, 1];
     // eyes: set into the face, nearly all dark brown iris
-    const white = paintMat({ color: '#fffdfa', roughness: 0.18 }), glint = new MeshBasicMaterial({ color: '#ffffff' }), cap = (r, th) => new SphereGeometry(r, 32, 12, 0, TAU, 0, th).rotateX(Math.PI / 2);
+    const white = paintMat({ roughness: 0.16 }), glint = new MeshBasicMaterial({ color: '#ffffff' }), cap = (r, th) => new SphereGeometry(r, 32, 12, 0, TAU, 0, th).rotateX(Math.PI / 2);
     this.eyes = [1, -1].map(side => {
-      const e = new Group(); e.position.set(side * 0.188, -0.018, 0.338); e.scale.set(0.166, 0.186, 0.155); e.rotation.y = side * 0.26; g.add(e); const ball = new Mesh(new SphereGeometry(1, 32, 24), white); ball.receiveShadow = true; e.add(ball); const look = new Group(); e.add(look);
-      const iris = new Mesh(paint(cap(1.012, 0.56), p => c3('#1c0c06').lerp(c3('#a5602a'), smooth(0.3, -0.5, p.y))), new MeshStandardMaterial({ vertexColors: true, roughness: 0.08 })), ring = new Mesh(cap(1.006, 0.6), new MeshStandardMaterial({ color: '#160804', roughness: 0.15 })), pupil = new Mesh(cap(1.022, 0.31), new MeshStandardMaterial({ color: '#080303', roughness: 0.06 }));
-      const g1 = new Mesh(cap(1.04, 0.155), glint), g2 = new Mesh(cap(1.04, 0.075), glint); g1.rotation.set(-0.27, -0.24, 0); g2.rotation.set(0.27, 0.22, 0); const iw = new Group(); iw.add(ring, iris, pupil); look.add(iw, g1, g2); const shine = [g1, g2];
-      const lidG = k => paint(new SphereGeometry(1.05 * k, 32, 14, 0, TAU, 0, Math.PI / 2), p => c3('#ffcbaa').lerp(c3('#f2a988'), smooth(0.3, 0, p.y)));
-      const up = new Mesh(lidG(1), skin), low = new Mesh(lidG(0.985), skinMat({ side: DoubleSide })); low.scale.y = -1; const lash = new Mesh(new TorusGeometry(1.075, 0.05, 8, 36, Math.PI).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: '#4a2412', roughness: 0.7 })); up.add(lash);
+      const e = new Group(); e.position.set(side * 0.188, -0.018, 0.338); e.scale.set(0.158, 0.17, 0.152); e.rotation.y = side * 0.26; g.add(e); const ball = new Mesh(paint(new SphereGeometry(1, 32, 24), p => c3('#fffaf6').lerp(c3('#e8a99c'), 0.55 * smooth(0.45, 0.95, Math.abs(p.x))).lerp(c3('#b9a49c'), 0.5 * smooth(0.25, 0.8, p.y))), white); ball.receiveShadow = true; e.add(ball); const look = new Group(); e.add(look);
+      const iris = new Mesh(cap(1.012, 0.6), new MeshStandardMaterial({ map: this.irisTex(), roughness: 0.06 })), pupil = new Mesh(cap(1.019, 0.25), new MeshStandardMaterial({ color: '#060202', roughness: 0.05 }));
+      const g1 = new Mesh(cap(1.03, 0.115), glint), g2 = new Mesh(cap(1.03, 0.05), glint); g1.rotation.set(-0.25, -0.2, 0); g2.rotation.set(0.24, 0.2, 0); const iw = new Group(); iw.add(iris, pupil); look.add(iw, g1, g2); const shine = [g1, g2];
+      const lidG = k => paint(new SphereGeometry(1.036 * k, 32, 14, 0, TAU, 0, Math.PI / 2), p => c3('#ffcbaa').lerp(c3('#f2a988'), smooth(0.3, 0, p.y)));
+      const up = new Mesh(lidG(1), skin), low = new Mesh(lidG(0.993), skinMat({ side: DoubleSide })); low.scale.y = -1; const lash = new Mesh(new TorusGeometry(1.07, 0.04, 8, 36, Math.PI).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: '#4a2412', roughness: 0.7 })); up.add(lash);
+      const hairs = []; for (let i = 0; i < 17; i++) { const q = -0.92 + i * 0.115, o = side * (i - 8) * 0.012; hairs.push(staticTube([V(Math.sin(q) * 1.07, -0.01, Math.cos(q) * 1.07), V(Math.sin(q) * 1.15 + o, 0.02, Math.cos(q) * 1.14), V(Math.sin(q) * 1.2 + o * 2.4, 0.1, Math.cos(q) * 1.17)], [0.016, 0.012, 0.002], 5, 4, this.mat, () => c3('#5a3216'))); } up.add(merged(hairs, this.mat));
       const uw = new Group(), lw = new Group(); uw.add(up); lw.add(low); e.add(uw, lw); return { side, e, look, iris: iw, pupil, up, low, uw, lw, shine };
     });
     // soft sandy eyebrows
-    this.brows = [1, -1].map(side => { const w = new Group(); w.position.set(side * 0.2, 0.2, 0.46); g.add(w); w.add(staticTube([V(-0.105 * side, -0.012, 0.03), V(-0.03 * side, 0.014, 0.024), V(0.06 * side, 0.016, -0.012), V(0.135 * side, -0.018, -0.07)], [0.012, 0.0265, 0.023, 0.004], 14, 10, this.mat, shade('#b07e42', '#d8ae6c', -0.03, 0.03))); return { side, w }; });
+    this.brows = [1, -1].map(side => { const w = new Group(); w.position.set(side * 0.2, 0.2, 0.46); g.add(w); const line = curvePts([V(-0.105 * side, -0.012, 0.024), V(-0.03 * side, 0.012, 0.018), V(0.06 * side, 0.014, -0.016), V(0.135 * side, -0.018, -0.072)], 40), hs = []; let r = 5; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 64; i++) { const t = i / 63, q = line[Math.min(39, Math.floor(t * 39))], th = 0.017 * Math.sin(Math.min(1, t * 1.5 + 0.25) * Math.PI * 0.62) * (1 - 0.55 * t), y = (R() - 0.5) * 2 * th, a = q.clone().add(V(0, y - 0.004, 0.002)); hs.push(staticTube([a, a.clone().add(V(0.02 * side, 0.011 * (1 - t * 1.5), 0.005 - t * 0.008)), a.clone().add(V(0.042 * side, 0.012 * (1 - t * 2), -0.002 - t * 0.022))], [0.0032, 0.0042, 0.0008], 4, 3, this.mat, () => c3('#a97a40').lerp(c3('#d9b170'), R()))); }
+      w.add(merged(hs, this.mat)); return { side, w }; });
     // mouth
     const mc = this.mc = document.createElement('canvas'); mc.width = 384; mc.height = 288; this.mx = mc.getContext('2d'); const mt = this.mt = new CanvasTexture(mc); mt.colorSpace = SRGBColorSpace; mt.generateMipmaps = false; mt.minFilter = 1006; mt.anisotropy = 4;
     const patch = surf(32, 26, (u, v) => kidAt(dirOf((u - 0.5) * 1.25, -1.04 + v * 0.86), 1.004), false); this.mouth = new Mesh(patch, skinMat({ vertexColors: false, map: mt, transparent: true, roughness: 0.38, polygonOffset: true, polygonOffsetFactor: -3 })); g.add(this.mouth);
     // things that move with his smile and his jaw
-    this.soft = [skull, patch].map(q => ({ g: q, rest: q.attributes.position.array.slice() })); this.softKey = '';
+    this.soft = [skull, patch].map(q => { const rest = q.attributes.position.array.slice(), w = new Float32Array((rest.length / 3) * 2), a = V(); for (let i = 0; i < rest.length / 3; i++) w.set(faceWeights(a.fromArray(rest, i * 3)), i * 2); return { g: q, rest, w }; }); this.softKey = '';
     // small pointy ears
     this.ears = [1, -1].map(side => {
       const w = new Group(); w.position.set(side * 0.5, -0.055, -0.02); g.add(w); const c = [V(-0.07 * side, -0.02, 0), V(0.05 * side, -0.005, 0.015), V(0.16 * side, 0.06, 0.0), V(0.255 * side, 0.15, -0.04), V(0.315 * side, 0.255, -0.08)];
@@ -267,9 +279,13 @@ export class ElfModel {
     const paintCurl = (len) => { const d = c3('#b98a48'), m = c3('#ecc581'), l = c3('#fff0c4'); return (p, n) => m.clone().lerp(d, 0.75 * smooth(0.25, -0.75, n.y)).lerp(l, 0.75 * smooth(0.3, 0.95, n.y)); };
     // a curl is a spiral that hangs off the scalp, opens up, then tucks under
     const curl = (a, p, len, r, turns, out, thick, sweep = 0) => {
-      const s0 = kidAt(dirOf(a, p), 1.0), nrm = dirOf(a, p), side = V(Math.cos(a), 0, -Math.sin(a)), n = 24, pts = [], rad = [], ph = rnd() * 6.28, hand = rnd() > 0.5 ? 1 : -1;
+      const s0 = kidAt(dirOf(a, p), 1.0), nrm = dirOf(a, p), side = V(Math.cos(a), 0, -Math.sin(a)), n = 20, pts = [], rad = [], ph = rnd() * 6.28, hand = rnd() > 0.5 ? 1 : -1;
       for (let i = 0; i < n; i++) { const t = i / (n - 1), an = ph + hand * t * turns * TAUc, rr = r * (0.35 + 0.65 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.62)); pts.push(s0.clone().addScaledVector(nrm, out * Math.sin(Math.min(1, t * 1.4) * Math.PI / 2) + Math.cos(an) * rr * 0.8).addScaledVector(side, Math.sin(an) * rr + sweep * t).add(V(0, -len * t + 0.01, 0))); rad.push(thick * (0.55 + 0.6 * Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.8)) * (t > 0.86 ? 1 - (t - 0.86) / 0.15 : 1)); }
-      const tb = new Tube(n, 8, this.mat).set(pts, rad.map(q => Math.max(0.003, q))); paint(tb.geo, paintCurl(len)); bits.push(tb.mesh);
+      const core = new Tube(n, 6, this.mat).set(pts, rad.map(q => Math.max(0.002, q * 0.62))); paint(core.geo, () => c3('#b0803f')); bits.push(core.mesh);
+      for (let h = 0; h < 9; h++) { // strands around the core, each a slightly different gold
+        const a0 = (h / 9) * TAUc + rnd(), tw = 1.6 + rnd() * 1.6, off = 0.62 + rnd() * 0.42, c = c3('#c08a45').lerp(c3('#fbe3ab'), rnd() * 0.95), T = V(), N = V(), B = V(), P = pts.map((q, i) => { T.subVectors(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)]).normalize(); N.set(0, 0, 1).addScaledVector(T, -T.z).normalize(); B.crossVectors(T, N); const an = a0 + (i / n) * tw; return q.clone().addScaledVector(N, Math.cos(an) * rad[i] * off).addScaledVector(B, Math.sin(an) * rad[i] * off); });
+        const st = new Tube(n, 4, this.mat).set(P, rad.map((q, i) => Math.max(0.0012, q * 0.29))); paint(st.geo, (p, m) => c.clone().multiplyScalar(0.8 + 0.26 * smooth(-0.4, 0.9, m.y))); bits.push(st.mesh);
+      }
     }, TAUc = Math.PI * 2;
     // the fringe: loose ringlets falling onto his forehead
     for (let i = 0; i < 8; i++) { const a = -0.7 + i * 0.2; curl(a + (rnd() - 0.5) * 0.08, 0.86 + (rnd() - 0.5) * 0.08, 0.2 + rnd() * 0.07 + Math.abs(a) * 0.06, 0.05 + rnd() * 0.012, 1.0 + rnd() * 0.45, 0.075, 0.044, (rnd() - 0.45) * 0.12); }
@@ -277,13 +293,24 @@ export class ElfModel {
     for (const k of [1, -1]) for (let i = 0; i < 8; i++) { const a = k * (0.92 + i * 0.3), front = i < 2 ? 0 : 0.08; curl(a, 0.62 + (rnd() - 0.5) * 0.12, 0.28 + rnd() * 0.08 + front, 0.06 + rnd() * 0.014, 1.25 + rnd() * 0.45, 0.1, 0.05, k * 0.03); if (i !== 1) curl(a + 0.14 * k, 0.26 + (rnd() - 0.5) * 0.12, 0.2 + rnd() * 0.08 + front, 0.056 + rnd() * 0.014, 1.1 + rnd() * 0.45, 0.09, 0.048); }
     for (let i = 0; i < 7; i++) curl(Math.PI + (i - 3) * 0.36, -0.1 + (rnd() - 0.5) * 0.1, 0.2 + rnd() * 0.07, 0.058, 1.2, 0.08, 0.05);
     const back = sphere(0.5, null, 1.055, 0.97, 0.97, 32, 24); back.geometry = paint(back.geometry.clone(), shade('#a87431', '#e9bb66', -0.35, 0.3)); back.material = this.mat; back.position.set(0, 0.045, -0.055); bits.push(back);
-    const st = strands(); g.add(merged(bits, paintMat({ vertexColors: true, roughness: 0.46, map: st, bumpMap: st, bumpScale: 1.6 })));
+    g.add(merged(bits, paintMat({ roughness: 0.42 })));
   }
 
   // cheeks go up when he grins, jaw drops when he opens wide
   moveFace(smile, open) {
-    const key = smile.toFixed(2) + open.toFixed(2); if (key === this.softKey) return; this.softKey = key; const a = V(), o = V();
-    for (const q of this.soft) { const p = q.g.attributes.position; for (let i = 0; i < p.count; i++) { a.fromArray(q.rest, i * 3); faceMove(a, o, smile, open); p.setXYZ(i, o.x, o.y, o.z); } p.needsUpdate = true; }
+    const key = smile.toFixed(2) + open.toFixed(2); if (key === this.softKey) return; this.softKey = key;
+    for (const q of this.soft) { const out = q.g.attributes.position.array, r = q.rest, w = q.w; for (let i = 0, j = 0; j < r.length; i += 2, j += 3) { const c = w[i], k = w[i + 1]; out[j] = r[j] * (1 + c * smile * 0.05 - k * open * 0.05); out[j + 1] = r[j + 1] + c * smile * 0.042 - k * open * 0.085; out[j + 2] = r[j + 2] + c * smile * 0.03 - k * open * 0.02; } q.g.attributes.position.needsUpdate = true; }
+  }
+  skinTex(mat) { // faint freckles, uneven tone and pores
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1024, 512); let r = 21; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${R() > 0.5 ? '255,190,175' : '255,236,214'},.12)`; x.beginPath(); x.ellipse(R() * 1024, R() * 512, 8 + R() * 26, 6 + R() * 16, 0, 0, 7); x.fill(); }
+    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(190,110,70,${0.1 + R() * 0.16})`; x.beginPath(); x.arc(512 + (R() + R() - 1) * 95, 300 + (R() + R() - 1) * 26, 0.8 + R() * 1.1, 0, 7); x.fill(); }
+    const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.wrapS = RepeatWrapping; t.anisotropy = 4; const m = skinMat({ map: t, bumpMap: cloth('felt', 14, 8), bumpScale: 0.28 }); Object.assign(mat, { map: m.map, bumpMap: m.bumpMap, bumpScale: m.bumpScale }); this.skin = skinMat();
+  }
+  irisTex() { // spokes of brown and amber with a dark rim
+    if (this._iris) return this._iris; const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 96); g.addColorStop(0.3, '#2a1106'); g.addColorStop(0.55, '#5c2f13'); g.addColorStop(0.74, '#4a250e'); g.addColorStop(0.88, '#2b1207'); g.addColorStop(1, '#120603'); x.fillStyle = g; x.fillRect(0, 0, 512, 96); let r = 3; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 420; i++) { const a = R() * 512, y0 = 34 + R() * 14, y1 = 60 + R() * 24; x.strokeStyle = R() > 0.45 ? `rgba(186,116,58,${0.08 + R() * 0.24})` : `rgba(40,16,6,${0.15 + R() * 0.3})`; x.lineWidth = 0.8 + R() * 1.6; x.beginPath(); x.moveTo(a, y0); x.quadraticCurveTo(a + R() * 6 - 3, (y0 + y1) / 2, a + R() * 5 - 2.5, y1); x.stroke(); }
+    const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.wrapS = RepeatWrapping; t.anisotropy = 4; return this._iris = t;
   }
 
   santaTorso() {
@@ -376,17 +403,17 @@ export class ElfModel {
   buildHat() {
     const SA = this.santa;
     // brim: a chunky red band with points, tilted back a little
-    const TAU = Math.PI * 2, brim = this.brim = new Group(); brim.position.set(0, SA ? 0.3 : 0.285, SA ? -0.03 : -0.07); brim.rotation.x = SA ? -0.27 : -0.36; this.headIn.add(brim);
+    const TAU = Math.PI * 2, brim = this.brim = new Group(); brim.position.set(0, SA ? 0.3 : 0.262, SA ? -0.03 : -0.07); brim.rotation.x = SA ? -0.27 : -0.36; this.headIn.add(brim);
     const tri = u => Math.abs((u % 1) * 2 - 1);
     const band = surf(90, 14, (u, v) => { const a = u * TAU, k = tri(u * 9), t = v * TAU, up = Math.max(0, Math.sin(t)); const r = 0.5 + 0.05 * Math.cos(t); return V(Math.sin(a) * r * 1.03, 0.055 + Math.sin(t) * 0.085 + up * k * 0.1, Math.cos(a) * r * 0.99); });
-    paint(band, shade(COL.redDark, '#f5473d', -0.05, 0.17)); if (1) { const f = SA ? furRing(0.5, 0.105, 1.04, 1) : furRing(0.5, 0.09, 1.05, 1.02); f.position.y = 0.06; brim.add(f); } else brim.add(shadowed(new Mesh(band, this.mat2)));
-    const fill = sphere(0.5, null, 0.99, 0.5, 0.97); fill.geometry = paint(fill.geometry.clone(), () => c3(SA ? '#e9e2da' : '#d6aa62')); fill.material = this.mat; fill.position.set(0, -0.02, 0); brim.add(fill);
+    paint(band, shade(COL.redDark, '#f5473d', -0.05, 0.17)); if (1) { const f = SA ? furRing(0.5, 0.105, 1.04, 1) : furRing(0.5, 0.085, 1.05, 1.02, 2800); f.position.y = 0.06; brim.add(f); } else brim.add(shadowed(new Mesh(band, this.mat2)));
+    const fill = sphere(0.5, null, 0.99, 0.5, 0.97); fill.geometry = paint(fill.geometry.clone(), () => c3(SA ? '#e9e2da' : '#a87c3f')); fill.material = this.mat; fill.position.set(0, -0.02, 0); brim.add(fill);
     this.hatN = 12;
     this.hatTube = new Tube(this.hatN, 28, paintMat({ roughness: 0.92, bumpMap: cloth('knit', 9, 5), bumpScale: 2 })); // drawn in world space, moved by springs
     const l = c3(SA ? '#ff5a4a' : '#64cc4a'), d = c3(SA ? '#8e1220' : COL.greenDark), m = c3(SA ? '#d8262c' : COL.green), col = new Float32Array(this.hatN * 29 * 3);
     for (let j = 0; j < this.hatN; j++) for (let i = 0; i <= 28; i++) m.clone().lerp(d, 0.55 * smooth(3, 0, j)).lerp(l, 0.55 * smooth(3, 10, j)).toArray(col, (j * 29 + i) * 3);
     this.hatTube.geo.setAttribute('color', new BufferAttribute(col, 3));
-    this.scene.add(this.hatTube.mesh); this.hatBell = 1 ? shadowed(new Group().add(new Mesh(surf(28, 18, (u, v) => { const a = u * TAU, p = (v - 0.5) * Math.PI, l = 0.125 * (1 + 0.09 * Math.sin(a * 7 + p * 5) * Math.cos(p * 3)); return V(Math.sin(a) * Math.cos(p) * l, Math.sin(p) * l, Math.cos(a) * Math.cos(p) * l); }), FUR()))) : bell(0.088); this.scene.add(this.hatBell);
+    this.scene.add(this.hatTube.mesh); this.hatBell = 1 ? shadowed(new Group().add(new Mesh(surf(28, 18, (u, v) => { const a = u * TAU, p = (v - 0.5) * Math.PI, l = 0.125 * (1 + 0.09 * Math.sin(a * 7 + p * 5) * Math.cos(p * 3)); return V(Math.sin(a) * Math.cos(p) * l, Math.sin(p) * l, Math.cos(a) * Math.cos(p) * l); }), FUR()))) : bell(0.088); if (!SA) this.hatBell.add(fuzz(1300, 0.045, 0.0042, (u, v) => { const a = u * TAU, y = v * 2 - 1, q = Math.sqrt(1 - y * y), d = V(Math.sin(a) * q, y, Math.cos(a) * q); return [d.clone().multiplyScalar(0.115), d]; })); this.scene.add(this.hatBell);
     this.hatRest = curvePts(!SA ? [V(0, 0.04, 0), V(0, 0.2, -0.01), V(0.05, 0.37, -0.04), V(0.19, 0.5, -0.08), V(0.4, 0.5, -0.09), V(0.57, 0.36, -0.06), V(0.64, 0.17, -0.01)] : [V(0, 0.04, 0), V(0, 0.22, -0.01), V(0.02, 0.42, -0.05), V(0.1, 0.6, -0.16), V(0.25, 0.65, -0.28), V(0.4, 0.54, -0.36), V(0.48, 0.37, -0.36)], this.hatN);
     this.hatR = curveNum([0.47, 0.43, 0.34, 0.235, 0.15, 0.085, 0.035], this.hatN);
   }
@@ -409,7 +436,7 @@ export class ElfModel {
       const sole = surf(28, 3, (u, v) => { const a = u * Math.PI * 2, r = v < 0.34 ? 0 : v < 0.67 ? 1.03 : 1.03; return V(Math.sin(a) * 0.165 * r * (1 + 0.1 * Math.cos(a)), v < 0.67 ? -0.005 : 0.03, Math.cos(a) * 0.262 * r + 0.07); });
       paint(sole, () => c3('#4a2410')); foot.add(new Mesh(sole, this.mat2));
       const cuff = surf(48, 8, (u, v) => { const a = u * Math.PI * 2, k = Math.abs(((u * 7) % 1) * 2 - 1), o = 1 - v; const r = 0.105 + o * (0.055 + 0.03 * k); return V(Math.sin(a) * r, 0.235 - o * (0.07 + 0.05 * k), Math.cos(a) * r - 0.01); });
-      paint(cuff, shade(COL.greenDark, '#62c94a', 0.1, 0.24)); if (1) { const f = furRing(0.125, 0.056); f.position.set(0, 0.21, -0.02); foot.add(f); } else foot.add(new Mesh(cuff, this.mat2));
+      paint(cuff, shade(COL.greenDark, '#62c94a', 0.1, 0.24)); if (1) { const f = furRing(0.125, 0.053, 1, 1, SA ? 0 : 420); f.position.set(0, 0.21, -0.02); foot.add(f); } else foot.add(new Mesh(cuff, this.mat2));
       return { side, tube, foot: shadowed(foot) };
     });
     // arms + hands
@@ -419,13 +446,14 @@ export class ElfModel {
       for (let j = 0; j < 14; j++) for (let i = 0; i <= 18; i++) a.clone().lerp(b, j / 13).toArray(col, (j * 19 + i) * 3);
       tube.geo.setAttribute('color', new BufferAttribute(col, 3));
       const hand = new Group(); this.body.add(hand);
-      const cuff = new Mesh(new TorusGeometry(0.108, 0.05, 14, 30), paintMat({ color: '#e63433' })); cuff.rotation.x = Math.PI / 2; cuff.position.y = 0.03; { const f = furRing(SA ? 0.115 : 0.1, SA ? 0.066 : 0.054); f.position.y = 0.02; hand.add(f); }
+      const cuff = new Mesh(new TorusGeometry(0.108, 0.05, 14, 30), paintMat({ color: '#e63433' })); cuff.rotation.x = Math.PI / 2; cuff.position.y = 0.03; { const f = furRing(SA ? 0.115 : 0.1, SA ? 0.066 : 0.05, 1, 1, SA ? 0 : 420); f.position.y = 0.02; hand.add(f); }
       const sk = SA ? shade('#14502a', '#3fa957', -0.16, 0.08) : shade('#f2a985', '#ffdcc2', -0.16, 0.08), palm = sphere(0.125, null, 1, 1, 1); palm.geometry = paint(palm.geometry.clone(), sk); palm.material = SA ? this.mat : this.skin; palm.scale.set(0.78, 1.0, 1.02); palm.position.y = -0.1; hand.add(palm);
       const seg = (r, l) => { const m = new Mesh(paint(new CapsuleGeometry(r, l, 6, 14), SA ? shade('#1f6b38', '#48b862', -0.1, 0.06) : shade('#f4ab88', '#ffdcc2', -0.1, 0.06)), SA ? this.mat : this.skin); m.position.y = -l / 2 - r * 0.4; return m; };
-      const fingers = [-1, 0, 1].map(k => { const f = new Group(); f.position.set(0, -0.185, k * 0.077); f.rotation.x = -k * 0.13; f.add(seg(0.046, 0.055)); const f2 = new Group(); f2.position.y = -0.085; f2.add(seg(0.042, 0.045)); f.add(f2); hand.add(f); return { f, f2 }; });
+      const bendy = SA ? null : [-1, 0, 1].map(k => { const t = new Tube(9, 9, this.skin); paint(t.geo, () => c3('#ffd3b6')); const c = t.geo.attributes.color; for (let j = 0; j < 9; j++) for (let i = 0; i <= 9; i++) c3('#ffd3b6').lerp(c3('#ff9d86'), j > 5 ? (j - 5) * 0.13 : 0).toArray(c.array, (j * 10 + i) * 3); hand.add(t.mesh); const nail = sphere(0.02, paintMat({ color: '#ffe6da', roughness: 0.25 }), 0.35, 1, 0.85, 10, 8); hand.add(nail); return { k, t, nail }; });
+      const fingers = SA ? [-1, 0, 1].map(k => { const f = new Group(); f.position.set(0, -0.185, k * 0.077); f.rotation.x = -k * 0.13; f.add(seg(0.046, 0.055)); const f2 = new Group(); f2.position.y = -0.085; f2.add(seg(0.042, 0.045)); f.add(f2); hand.add(f); return { f, f2 }; }) : [];
       const th = new Group(); th.position.set(-side * 0.035, -0.07, 0.1); th.rotation.set(-0.85, 0, 0); th.add(seg(0.046, 0.075)); hand.add(th);
       const grip = new Group(); grip.position.set(-side * 0.075, -0.2, 0.01); hand.add(grip);
-      return { side, tube, hand: shadowed(hand), fingers, th, grip };
+      return { side, tube, hand: shadowed(hand), fingers, bendy, th, grip };
     });
   }
 
@@ -519,6 +547,11 @@ export class ElfModel {
     const dir = this.limb(a.tube, S, H, 0.56, V(sd * (0.55 + p[k + 'e']), -0.45 + p[k + 'e'] * 0.7, -0.6), this.santa ? 0.155 : 0.128, this.santa ? 0.122 : 0.108, 0.04);
     a.hand.position.copy(H); const q = new Quaternion().setFromUnitVectors(V(0, -1, 0), dir); a.hand.quaternion.copy(q).multiply(new Quaternion().setFromEuler(new Euler(p[k + 'rx'], p[k + 'ry'], p[k + 'rz'], 'YXZ')));
     const c = p[k + 'c'], pt = p[k + 'pt']; a.fingers.forEach((f, n) => { const cc = n === 2 ? c * (1 - pt) : Math.max(c, pt); f.f.rotation.z = -sd * lerp(-0.08, 1.35, cc); f.f2.rotation.z = -sd * lerp(0.06, 1.5, cc); f.f.rotation.x = -(n - 1) * lerp(0.24, 0.03, cc); });
+    if (a.bendy) for (const f of a.bendy) {
+      const cc = f.k === 1 ? c * (1 - pt) : Math.max(c, pt), pts = [], fan = f.k * lerp(0.16, 0.02, cc), q = V(0, -0.175 + Math.abs(f.k) * 0.012, f.k * 0.072); let an = lerp(-0.1, 0.55, cc); pts.push(q.clone());
+      for (let j = 1; j < 9; j++) { an += lerp(0.035, 0.36, cc) * (j > 1 ? 1 : 0.4); q.add(V(-sd * Math.sin(an) * 0.0215, -Math.cos(an) * 0.0215, fan * 0.02)); pts.push(q.clone()); }
+      f.t.set(pts, [0.047, 0.046, 0.044, 0.043, 0.043, 0.041, 0.037, 0.028, 0.006], V(0, 0, 1)); f.nail.position.copy(pts[6]).add(V(sd * Math.cos(an) * 0.03, -Math.sin(an) * 0.03, 0)); f.nail.rotation.z = -sd * an;
+    }
     a.th.rotation.set(lerp(-0.95, -0.25, c), 0, -sd * lerp(0.1, 0.9, c));
   }
   // stretch the right arm until the tip of what he's holding touches world point T
@@ -533,7 +566,7 @@ export class ElfModel {
 
   // put the whole character into pose p; st = this actor's own spring state; dt in seconds
   apply(p, st, dt) {
-    const K = p.k * (this.santa ? 1 : 0.9), r = this.root; r.position.set(p.x, p.y, p.z); r.rotation.set(0, p.ry, 0); r.rotation.z = p.rz; r.rotation.x = p.rx;
+    const K = p.k * (this.santa ? 1 : 0.94), r = this.root; r.position.set(p.x, p.y, p.z); r.rotation.set(0, p.ry, 0); r.rotation.z = p.rz; r.rotation.x = p.rx;
     const sq = p.sq; r.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)).multiplyScalar(K);
     const HIP = 0.6; this.body.position.set(p.hx, HIP + p.hy, p.hz); this.body.rotation.set(p.bp, p.bt, p.br, 'YXZ');
     this.head.rotation.set(p.hp, p.ht, p.hr, 'YXZ');

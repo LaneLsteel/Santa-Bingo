@@ -136,8 +136,18 @@ npx esbuild src/elf3d/index.js --bundle --minify --format=iife --target=es2019 -
 ```
 
 Santa (the host) uses the same joints and moves as the elf. `src/elf3d/things.js` has the 3D objects; `node src/elf3d/icons.js` renders
-them into `public/icons.webp`, and `Icons` in `public/doodles.js` swaps them in for emoji. The elf's drawings, the alphabet he writes
-with and his word list (`SILLY`, and `SILLY_KIDS` for Kids mode) are in `public/doodles.js` too.
+them into `public/icons.webp`, and `Icons` in `public/doodles.js` swaps them in for emoji. The elf's drawings and the alphabet he
+writes with are in `public/doodles.js` too.
 
 Doodles on photos are placed by finding the eyes, nose, mouth and chin (`public/face`, the open-source @vladmandic/face-api, MIT
 License). It runs in the main screen's own browser: photos aren't sent to any other service, and nobody is identified.
+
+## What the elf says, and why it never repeats
+
+`lines.js` holds all of it: insults, 18+ lines, kid-friendly lines, fake names for every letter, dares, and the list of drawings. The
+server picks each one and remembers it with the game (`game.seen`), so an insult or a fake name is used once per game, across every round.
+If a list ever runs dry, mix-and-match insults and names take over, and those don't repeat either. Two exceptions: drawings on photos
+(there are only so many, so the least-used one comes next) and "only my insults", which goes around again once the host's list is used up.
+
+The elf's giggles (`public/laugh`) are cut from "Child Laughing (wav file)" by OBXJohn, https://freesound.org/people/OBXJohn/sounds/242932/
+(CC BY), and "Young girl laughing uncontrollably" by caculo, https://freesound.org/people/caculo/sounds/164243/ (CC0).

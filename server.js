@@ -6,6 +6,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
+const Lines = require('./lines.js'); // everything the elf says, writes and draws
 
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_PLAYERS = 150; // per game
@@ -410,54 +411,39 @@ const ADULT_ROASTS = [
   "{name}, you're the plot twist nobody asked for.",
   "Breaking news: {name} is still wrong. More at eleven.",
 ];
-const ADULT_EXTRAS = [
-  "And ANOTHER one, {name}? Unbelievable.",
-  "Oh, we're not done. {name} made this one up too.",
-  "Keep going, {name}. Dig that hole deeper.",
-  "Yep. Also fake. Shocking.",
-  "At this point, {name}, just hand the dauber to the dog.",
-];
-// the game master's own roast lines win; {name} becomes the player's name
-const KID_NOPES = [
-  'Oops, {name}! Not quite yet. Keep listening, you\'re so close! ⭐',
-  'Almost, {name}! Check your board again with a grown-up! 🔍',
-  'Good try, {name}! Keep going, your Santa Bingo is coming! 🎄',
-  'Not yet, {name}! The elves say: keep those ears open! 👂',
-];
+// One roast for every wrong square. Nothing said in a game is ever said again in that game (it remembers across rounds and restarts):
+// the game master's own lines go first, then the built-in ones, and if those ever run out, mix-and-match ones.
 function pickRoasts(game, player, count) {
-  const fill = r => r.replace(/\{name\}/gi, () => player.name);
   if (!count) return { roast: null, extraRoasts: [] };
-  if (game.kids) return { roast: fill(KID_NOPES[crypto.randomInt(KID_NOPES.length)]), extraRoasts: [] }; // kids mode: no roasts, just encouragement
-  // the game master's own lines go first, then the built-in ones (classic or 🔥 adult); nothing repeats until every line has been used
-  const set = settingsOf(game), adult = set.roastMode === 'adult';
-  const mine = (game.roasts || []).filter(Boolean).map(r => 'c:' + r);
-  const builtIn = adult ? ADULT_ROASTS.map(r => 'a:' + r) : ROASTS.map(r => 'b:' + r);
-  const pool = set.ownOnly && mine.length ? mine : [...mine, ...builtIn];
+  if (game.kids) return { roast: Lines.kidNope(game, player.name), extraRoasts: [] }; // kids mode: no roasts, just encouragement
+  const set = settingsOf(game), adult = set.roastMode === 'adult', mine = (game.roasts || []).filter(Boolean), out = [];
   if (adult) tally(game, 'adultRoasts');
-  let used = new Set(game.usedRoasts || []);
-  const out = [];
   while (out.length < count) {
-    let fresh = pool.filter(k => !used.has(k));
-    if (!fresh.length) { used = new Set(); fresh = pool; } // the whole list ran out: start over
-    const custom = fresh.filter(k => k.startsWith('c:'));
-    const k = custom.length ? custom[0] : fresh[crypto.randomInt(fresh.length)];
-    used.add(k); out.push(fill(k.slice(2)));
+    const own = mine.find(r => !Lines.bag(game, 'say')[Lines.hash(r)]); if (own) Lines.bag(game, 'say')[Lines.hash(own)] = 1;
+    const line = own
+      || (set.ownOnly && mine.length ? Lines.least(game, 'own', mine) : null) // "only mine": there's nothing else to say, so go around again, evenly
+      || (adult ? Lines.fresh(game, 'say', [...ADULT_ROASTS, ...Lines.ADULT_CALLS]) : null) || Lines.fresh(game, 'say', [...ROASTS, ...Lines.CALLS]) || Lines.mixInsult(game);
+    out.push(Lines.fill(line, player.name));
   }
-  game.usedRoasts = [...used];
-  return { roast: out[0], extraRoasts: out.length > 1 ? out.slice(1) : (adult ? ADULT_EXTRAS.map(fill) : []) };
+  return { roast: out[0], extraRoasts: out.slice(1) };
 }
 
 // ---------- the Naughty Elf ----------
 function elfTargets(g, exceptId) {
   return Object.values(g.players).filter(p => p.id !== exceptId && !p.pendingClaim && !p.blackout && !p.paper && !(g.berserk && g.berserk.pid === p.id));
 }
+// what comes with every visit: an insult, a new name for you, a drawing on your picture and one of his letters
+function elfExtras(g, target) {
+  const set = settingsOf(g), own = set.ownOnly && (g.roasts || []).some(Boolean); // "only my insults" also keeps the elf's own insults quiet
+  const doodle = elfDoodle(g, target);
+  return { doodle, doodles: target.doodles, word: target.word || null, insult: own && !g.kids ? null : Lines.elfInsult(g, target.name, g.kids ? 'kids' : set.roastMode), alias: Lines.fakeName(g, !!g.kids), letter: g.kids ? 0 : Lines.least(g, 'letter', [...Array(Lines.LETTERS).keys()]) };
+}
 // the elf either steals a mark off the board or marks a space for them (usually a wrong one)
 function elfSend(g, from, target) {
   tally(g, g.kids ? 'elfDoodles' : 'elfPranks', 1, target.name);
   if (g.kids) { // kids mode: the elf only draws silly things on your picture, your board is safe
     target.elfHits = (target.elfHits || 0) + 1;
-    const doodle = elfDoodle(target, true);
-    g.elf = { on: true, holder: target.id, event: { id: id(10), to: target.id, toName: target.name, toPhotoV: target.photoV || 0, doodle, doodles: target.doodles, fromName: from ? from.name : null, action: 'doodle', idx: null, num: null, at: Date.now(), kids: true } };
+    g.elf = { on: true, holder: target.id, event: { id: id(10), to: target.id, toName: target.name, toPhotoV: target.photoV || 0, ...elfExtras(g, target), fromName: from ? from.name : null, action: 'doodle', idx: null, num: null, at: Date.now(), kids: true } };
     return;
   }
   const drawn = new Set(g.drawn);
@@ -474,31 +460,12 @@ function elfSend(g, from, target) {
     target.marks = action === 'steal' ? target.marks.filter(i => i !== idx) : [...target.marks, idx];
   }
   target.elfHits = (target.elfHits || 0) + 1;
-  const doodle = elfDoodle(target);
   g.elf = {
     on: true, holder: target.id,
-    event: { id: id(10), to: target.id, toName: target.name, toPhotoV: target.photoV || 0, doodle, doodles: target.doodles, fromName: from ? from.name : null, action, idx, num: idx === null ? null : target.card[idx], at: Date.now() },
+    event: { id: id(10), to: target.id, toName: target.name, toPhotoV: target.photoV || 0, ...elfExtras(g, target), fromName: from ? from.name : null, action, idx, num: idx === null ? null : target.card[idx], at: Date.now() },
   };
 }
 // putting the elf back on the shelf costs that player one random penalty
-const ELF_DARES = [
-  'Stand up and sing the first line of “Jingle Bells” — loud!',
-  'Do your best reindeer impression for 5 seconds!',
-  'Do a little elf dance in front of everyone!',
-  'Yell “HO HO HO, MERRY CHRISTMAS!” as loud as you can!',
-  'Tell the room your most embarrassing Christmas memory!',
-  'Give a 10-second speech about why you deserve the best gift!',
-];
-const KID_DARES = [
-  'Do your best reindeer dance for 5 seconds! 🦌',
-  'Say “HO HO HO, MERRY CHRISTMAS!” in your biggest Santa voice! 🎅',
-  'Flap your arms like a snow angel! ❄️',
-  'Sing the first line of “Jingle Bells”! 🔔',
-  'Wiggle like a happy elf! 🧝',
-  'Make your silliest snowman face! ⛄',
-  'Hop like a bunny three times! 🐰',
-  'Give the person next to you a high five! ✋',
-];
 const FREEZE_MS = 12000;
 const BERSERK_INTRO_MS = Number(process.env.BERSERK_INTRO_MS) || 9000; // time for the announcement before he goes wild
 const THEMES = ['classic', 'night', 'light', 'rave'];
@@ -613,7 +580,7 @@ function elfNap(g, p) {
     p.marks = p.marks.filter(i => !idxs.includes(i));
     text = `Before climbing back on the shelf, the elf rubbed out ${idxs.length} of your marks! 🧽 Find ${idxs.length > 1 ? 'them' : 'it'} again!`;
   } else if (kind === 'noreview') { p.noReview = true; text = 'The elf took your Review button up to the shelf with him. No review for you this round! 📋📚'; }
-  else { const list = soft && g.kids ? KID_DARES : g.kids ? KID_DARES : ELF_DARES; dare = list[crypto.randomInt(list.length)]; text = `The elf only goes back on the shelf if you do this: ${dare}`; }
+  else { dare = Lines.least(g, 'dare', g.kids ? Lines.KID_DARES : Lines.DARES); text = `The elf only goes back on the shelf if you do this: ${dare}`; }
   p.elfNaps = (p.elfNaps || 0) + 1;
   g.elf = { on: true, holder: null, sleeping: true, event: null, nap: { id: id(10), to: p.id, name: p.name, kind, text, dare, idxs, at: Date.now() } };
   return g.elf.nap;
@@ -623,18 +590,18 @@ function cleanPhoto(photo) {
   if (typeof photo !== 'string' || photo.length > 300000) return null;
   return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo) ? photo : null;
 }
-const DOODLE_KINDS = ['horns', 'teeth', 'mustache', 'unibrow', 'glasses', 'nose', 'goatee', 'patch', 'zit', 'whiskers'];
 const MAX_DOODLES = 4;
-const KID_DOODLES = ['glasses', 'mustache', 'nose', 'whiskers', 'patch', 'unibrow']; // only the friendly ones for kids
-function elfDoodle(p, kids = false) {
-  const have = p.doodles || [];
-  const pool = kids ? KID_DOODLES : DOODLE_KINDS;
-  let fresh = pool.filter(k => !have.includes(k));
-  if (!fresh.length) fresh = pool;
-  const kind = fresh[crypto.randomInt(fresh.length)];
+// a new drawing for their photo (the least-used one tonight that isn't already on them) or, with no photo, a new silly name spelled from their first letter
+function elfDoodle(g, p) {
+  const kids = !!g.kids, have = p.doodles || [], pool = kids ? Lines.KID_DOODLES : Lines.DOODLES;
+  if (!p.photo) { const w = Lines.letterName(g, p.name, kids); if (w) { p.word = w; p.wordKids = kids; } }
+  const kind = Lines.least(p.photo ? g : { seen: {} }, 'doodle', pool, k => have.includes(k));
   p.doodles = [...have, kind].slice(-MAX_DOODLES);
   return kind;
 }
+// what everyone's screen may show of it: switching to kids mode hides anything he drew before
+const doodlesOf = (g, p) => (p.doodles || []).filter(k => !g.kids || Lines.KID_DOODLES.includes(k));
+const wordOf = (g, p) => (p.word && (!g.kids || p.wordKids) ? p.word : null);
 function elfSendRandom(g, exceptId, from = null) {
   const list = elfTargets(g, exceptId);
   if (!list.length) { if (g.elf) g.elf.holder = null; return false; }
@@ -677,7 +644,7 @@ function hostView(g) {
       id: p.id, name: p.name, gifts: p.gifts || 0, falseClaims: p.falseClaims || 0,
       forfeits: p.forfeits || 0, blackout: !!p.blackout, online: onlineCount(g.code, p.id) > 0, marked: p.marks.length - 1,
       card: p.card, marks: p.marks, pendingClaim: !!p.pendingClaim, pranked: p.pranked || 0, elfHits: p.elfHits || 0, joinedAt: p.joinedAt || 0,
-      photoV: p.photoV || 0, doodles: p.doodles || [], paper: p.paper || 0, master: g.master === p.id,
+      photoV: p.photoV || 0, doodles: doodlesOf(g, p), word: wordOf(g, p), paper: p.paper || 0, master: g.master === p.id,
       notCalled: p.paper ? 0 : p.marks.filter(i => i !== FREE && !g.drawn.includes(p.card[i])).length, // 🕵️ hint for the game master
     })).sort((a, b) => b.gifts - a.gifts || a.name.localeCompare(b.name)),
     claim: g.claims[0] || null,
@@ -791,7 +758,7 @@ function json(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(obj));
 }
-const MIME = { '.webp': 'image/webp', '.json': 'application/json', '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+const MIME = { '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.json': 'application/json', '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 // big files that rarely change: send them zipped, and let phones keep them. The 3D characters are asked for by version (?v=).
 const bigFiles = {};
 function big(name) {
@@ -1261,7 +1228,8 @@ const routes = {
     const { code, kids, oneGift, settings } = await readBody(req);
     const g = G(code);
     if (!g) return json(res, 404, {});
-    if (typeof kids === 'boolean') g.kids = kids;
+    if (typeof kids === 'boolean') { g.kids = kids; if (kids) for (const p of Object.values(g.players)) if (p.word && !p.wordKids) { p.word = Lines.letterName(g, p.name, true); p.wordKids = true; } } // anything rude he already said or drew goes away the moment kids mode goes on
+    if (g.kids && g.elf && g.elf.event && !g.elf.event.kids) Object.assign(g.elf.event, { insult: null, word: null, alias: null, doodles: (g.elf.event.doodles || []).filter(k => Lines.KID_DOODLES.includes(k)) });
     if (typeof oneGift === 'boolean') g.oneGift = oneGift;
     if (settings) g.settings = cleanSettings(settings, g.settings);
     broadcast(code);

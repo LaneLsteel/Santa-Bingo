@@ -37,6 +37,59 @@ const ELF_LETTERS = [
     <p>Sports: The North Pole Penguins defeated the South Pole Polar Bears 3–2 in a game of hockey that nobody understood, because penguins and polar bears don't even live in the same place, which raises a lot of questions that we don't have time for.</p>
     <p>And finally: under ancient holiday tradition, the visited player must now choose the elf's next victim. Experts recommend choosing whoever has been smiling the most. Smiling is suspicious.</p>
     <p>Back to you in the studio.<br><b>Snowflake Newsington</b> 🧝, North Pole Action News</p>`,
+  (n, deed, from) => `
+    <p>🌟 1 out of 5 stars 🌟</p>
+    <p>I recently stayed at <b>${n}'s bingo board</b> and I have complaints.${from ? ` It was recommended by <b>${from}</b>, who I will never trust again.` : ' I found it by smell.'}</p>
+    <p>The spaces were small. The free space was not free, it was sticky. Nobody offered me cocoa, and the person holding the phone breathes with their mouth open. I could see everything. EVERYTHING.</p>
+    <p>${deed}</p>
+    <p>The bathroom situation: there was no bathroom. I made do. Do not mark N-41 with your bare finger.</p>
+    <p>Would I come back? Absolutely. I already hid under the G column.</p>
+    <p>Checkout was easy. Just pick the next poor soul below and I'll haunt their board instead.</p>
+    <p>Reviewed by<br><b>Pickles Von Snoop</b> 🧝, Platinum Elite Trespasser</p>`,
+  (n, deed, from) => `
+    <p>Dear Diary,</p>
+    <p>Today I broke into another bingo board. This one belongs to somebody called ${n}.${from ? ` <b>${from}</b> gave me the address and a cookie. I would have done it for half a cookie.` : ' Nobody told me to. I have a problem, Diary.'}</p>
+    <p>${deed}</p>
+    <p>Then I sat in the corner and watched them play. It was like watching a cow try to use a ladder. I felt feelings, Diary. Mostly gas.</p>
+    <p>Mrs. Claus says I should "make friends" and "stop biting." I'm doing one of those.</p>
+    <p>Tomorrow I'll be good. Tonight I'm going to somebody else's board, and ${n} has to pick whose. That's not my fault. That's teamwork.</p>
+    <p>Love,<br><b>Me, Fizzy Tinkerpants</b> 🧝<br><small>P.S. Diary, if someone is reading this: they're reading my DIARY. How rude.</small></p>`,
+  (n, deed, from) => `
+    <p>☎️ Thank you for calling the North Pole Complaint Line.</p>
+    <p>Your complaint is important to us. You are number <b>four million and six</b> in line.${from ? ` If you are calling about <b>${from}</b> sending an elf to your board, press 1. If you want revenge, press harder.` : ' If an elf showed up for no reason, that is called Tuesday.'}</p>
+    <p>For ${n}, we have the following note on file: ${deed}</p>
+    <p>To speak with Santa, hang up. To speak with a reindeer, moo. To hear these options in Elvish: jingle jingle, jangle, ding, HONK.</p>
+    <p>Please hold. While you hold, please enjoy this music: 🎵 doo doo doo, somebody stepped in reindeer poo 🎵</p>
+    <p>Our representatives have reviewed your case, laughed, and gone to lunch.</p>
+    <p>To close this ticket, transfer the elf to another customer using the buttons below.</p>
+    <p>Goodbye,<br><b>Brenda</b> 🧝, Elf Resources</p>`,
+  (n, deed, from) => `
+    <p>🍪 RECIPE: One Ruined Bingo Board 🍪<br><small>Serves: you right</small></p>
+    <p><b>Ingredients:</b><br>1 ${n}, room temperature<br>1 bingo board, unattended<br>2 cups of mischief<br>A pinch of whatever is under my fingernails${from ? `<br>1 sneaky friend named <b>${from}</b>` : ''}</p>
+    <p><b>Step 1.</b> Sneak in. Do not wipe your feet.</p>
+    <p><b>Step 2.</b> ${deed}</p>
+    <p><b>Step 3.</b> Stir with a sock. Any sock. You know which sock.</p>
+    <p><b>Step 4.</b> Let ${n} sit and panic for 10 to 15 minutes, or until golden brown.</p>
+    <p><b>Step 5.</b> Serve to another player while hot. (Buttons are below. Oven mitts are not provided.)</p>
+    <p>Bon appétit,<br><b>Chef Crumbs LeStink</b> 🧝<br><small>Allergy warning: may contain nuts, glitter, and one of my teeth.</small></p>`,
+  (n, deed, from) => `
+    <p>⚖️ THE PEOPLE OF THE NORTH POLE vs. ${n} ⚖️</p>
+    <p>All rise. No, not you. You stay there. The Honorable Judge Candy Cane is now in session, and he skipped breakfast.</p>
+    <p>${from ? `The star witness, <b>${from}</b>, swears you did it. We never asked what "it" was.` : 'There are no witnesses. That has never stopped us before.'}</p>
+    <p>Exhibit A: ${deed}</p>
+    <p>Exhibit B is a sandwich. It isn't part of the case. Please stop looking at it.</p>
+    <p>The jury (nine elves, two snowmen and a goose) talked it over for six seconds and found ${n} <b>GUILTY</b> of Being Easy to Mess With in the First Degree.</p>
+    <p>Your sentence: choose who gets the elf next. No appeals. The goose has spoken.</p>
+    <p>Court is adjourned,<br><b>Bailiff Nibbles</b> 🧝</p>`,
+  (n, deed, from) => `
+    <p>💌 To my dearest ${n},</p>
+    <p>By the time you read this, I'll be gone. About four feet away. I have short legs.</p>
+    <p>${from ? `It was <b>${from}</b> who brought us together. They said, "go bother that one." And I looked at you, chewing, staring at nothing, and I thought: yes. That one.` : 'I saw you from across the room, staring at a number that was called nine minutes ago, and I just knew.'}</p>
+    <p>I left you something to remember me by. ${deed}</p>
+    <p>I also left a smell. It isn't part of the prank. It's just what happens now. I'm on a diet of syrup.</p>
+    <p>Don't cry for me. Don't call. Don't check behind the couch.</p>
+    <p>Send me to somebody new. Somebody with snacks.</p>
+    <p>Forever yours until the next board,<br><b>Romano Jinglebuns</b> 🧝</p>`,
 ];
 
 function elfDeed(ev) {
@@ -54,13 +107,18 @@ function elfDeedBase(ev) {
 function elfKidLetter(ev, myName) {
   return `<p style="font-size:20px;text-align:center"><b>Hee hee hee! 🧝</b></p>
     <p style="font-size:19px">Hi <b>${esc(myName)}</b>! I'm the Naughty Elf!${ev.fromName ? ` <b>${esc(ev.fromName)}</b> sent me!` : ''}</p>
+    ${ev.kids && ev.insult ? `<p class="elfsays">“${esc(ev.insult)}”</p>` : ''}${ev.kids && ev.alias ? `<p style="font-size:19px">Your silly name is <b>${esc(ev.alias)}</b>!</p>` : ''}
     <p style="font-size:19px">I drew something silly on your picture on the big TV! 😜 Go look!</p>
     <p style="font-size:19px">Don't worry, your bingo board is safe. ✅</p>
     <p style="font-size:19px">Now YOU pick a friend to send me to! 👇</p>`;
 }
 function elfLetter(ev, myName) {
-  let h = 0; for (const ch of ev.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return ELF_LETTERS[h % ELF_LETTERS.length](esc(myName), elfDeed(ev), ev.fromName ? esc(ev.fromName) : null);
+  let h = ev.letter; if (typeof h !== 'number') { h = 0; for (const ch of ev.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; }
+  // his new name for you and his insult come from the server, which never uses the same one twice in a game
+  return elfTag(ev, myName) + ELF_LETTERS[h % ELF_LETTERS.length](esc(ev.alias || myName), elfDeed(ev), ev.fromName ? esc(ev.fromName) : null);
+}
+function elfTag(ev, myName) {
+  return (ev.alias ? `<p class="elfalias">✉️ To: <s>${esc(myName)}</s> <b>${esc(ev.alias)}</b></p>` : '') + (ev.insult ? `<p class="elfsays">“${esc(ev.insult)}”</p>` : '');
 }
 
 // ---------- 🎬 the animated elf ----------
