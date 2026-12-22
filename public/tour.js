@@ -74,6 +74,7 @@ const Tour = {
     this.i = Math.max(0, Math.min(i, this.list.length - 1));
     const s = this.list[this.i], el = this.el;
     el.querySelector('.tour-emoji').textContent = s.emoji;
+    if (s.emoji === '🧝' && typeof ElfShow !== 'undefined') ElfShow.put(el.querySelector('.tour-emoji'), 'shh', { w: 170, view: { h: 3.15, y: 1.45 } });
     el.querySelector('.tour-title').innerHTML = s.title;
     el.querySelector('.tour-text').innerHTML = s.text;
     el.querySelector('.tour-dots').innerHTML = this.list.map((_, k) => `<i class="${k === this.i ? 'on' : ''}"></i>`).join('');

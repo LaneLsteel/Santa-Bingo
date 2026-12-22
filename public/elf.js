@@ -63,8 +63,100 @@ function elfLetter(ev, myName) {
   return ELF_LETTERS[h % ELF_LETTERS.length](esc(myName), elfDeed(ev), ev.fromName ? esc(ev.fromName) : null);
 }
 
+// ---------- 🎬 the animated elf ----------
+// The cartoon elf (public/elf3d.js) loads quietly in the background. Until it's ready, or on a phone that can't do 3D,
+// or in seasons with another mascot, everything falls back to the emoji.
+const ElfShow = {
+  loading: null,
+  get wanted() { return typeof Season === 'undefined' || Season.key === 'christmas'; },
+  get ready() { return this.wanted && !!window.Elf3D && window.Elf3D.ok; },
+  load() {
+    if (!this.wanted) return Promise.resolve(false);
+    return this.loading || (this.loading = (async () => {
+      try {
+        const v = await fetch('/elf3d.v').then(r => r.text());
+        await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/elf3d.js?v=' + v; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+        return this.ready;
+      } catch { this.loading = null; return false; }
+    })());
+  },
+  // swap the emoji inside el for the elf doing `clip`. Returns the actor, or null (the emoji stays).
+  put(el, clip, { w = 180, h = w, view, turn, cls } = {}) {
+    if (!el || !this.ready) return null;
+    const old = el.innerHTML, a = Elf3D.actor({ clip, view, turn, onlost: () => { if (a && el.contains(a.el)) el.innerHTML = old; } });
+    if (!a) return null;
+    const size = x => typeof x === 'number' ? x + 'px' : x;
+    a.el.style.cssText = `width:${size(w)};height:${size(h)};display:inline-block;vertical-align:bottom`; if (cls) a.el.classList.add(cls);
+    el.textContent = ''; el.appendChild(a.el); return a;
+  },
+};
+const ELF_BALL = ['#d8262c', '#2f9e44', '#2563c9', '#e0901a', '#8b2fa8'];
+
+// the full act on a phone: tiptoe in, "shhh", dart around, do the deed, laugh about it, leg it
+function elfAct(cardEl, ev, onDeed) {
+  return new Promise(resolve => {
+    const size = Math.round(Math.min(230, Math.max(150, window.innerWidth * 0.46))), wait = ms => new Promise(r => setTimeout(r, ms));
+    const box = document.createElement('div'); box.className = 'elfact'; box.style.cssText = `width:${size}px;height:${size}px`;
+    document.body.appendChild(box);
+    const a = ElfShow.put(box, 'sneak', { w: size, turn: 1.15, view: { h: 3.9, y: 1.4 } });
+    if (!a) { box.remove(); return resolve(false); }
+    const cells = [...cardEl.querySelectorAll('.cell[data-i]')], real = ev.idx === null ? null : cardEl.querySelector(`.cell[data-i="${ev.idx}"]`);
+    const decoys = cells.filter(c => c !== real).sort(() => Math.random() - 0.5).slice(0, 3);
+    let X = -size, Y = 0;
+    // his feet land on the middle of the cell
+    const at = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2 - size / 2, r.top + r.height / 2 - size * 0.84]; };
+    const go = (x, y, ms, ease = 'linear') => { a.turn(x > X ? 1.15 : -1.15); box.style.transition = `transform ${ms}ms ${ease}`; box.style.transform = `translate(${x}px,${y}px)`; X = x; Y = y; return wait(ms); };
+    const poke = el => { el.classList.add('elfwiggle'); setTimeout(() => el.classList.remove('elfwiggle'), 260); };
+    let done = false; const deed = () => { if (!done) { done = true; onDeed(); } };
+    (async () => {
+      const [sx, sy] = decoys[0] ? at(decoys[0]) : at(cardEl);
+      box.style.transform = `translate(${-size}px,${sy}px)`; Y = sy; await wait(40);
+      Sound.elfLaugh(0.4); if (navigator.vibrate) navigator.vibrate([40, 60, 40, 60, 40]);
+      await go(Math.min(sx, window.innerWidth * 0.5 - size / 2), sy, 1000);
+      a.turn(0).play('shh'); await wait(850);
+      a.play('run', { fade: 0.1 }); a.speed = 1.25;
+      for (const d of decoys.slice(1)) { await go(...at(d), 300); poke(d); }
+      if (real) {
+        await go(...at(real), 320); a.speed = 1; a.turn(0.12);
+        const steal = ev.action === 'steal', cs = getComputedStyle(real), rect = real.getBoundingClientRect();
+        if (steal && ev.num) a.ball(labelOf(ev.num), ELF_BALL[colOf(ev.num)]);
+        a.play(steal ? 'grab' : 'stamp', { fade: 0.1 });
+        await wait(steal ? 560 : 450);
+        real.classList.add('elfwiggle'); deed();
+        const puff = document.createElement('div'); puff.className = 'elfpuff'; puff.textContent = steal ? '💨' : '💥';
+        puff.style.left = (rect.left + rect.width / 2 - 20) + 'px'; puff.style.top = (rect.top + rect.height / 2 - 20) + 'px'; document.body.appendChild(puff); setTimeout(() => puff.remove(), 900);
+        Sound.tone(steal ? 523 : 160, 0.2, 'triangle', 0.25); if (navigator.vibrate) navigator.vibrate(60);
+        await wait(260); real.classList.remove('elfwiggle'); await wait(steal ? 900 : 950);
+        const keep = steal && ev.num ? { R: 'ball' } : null;
+        a.hold(keep).play(keep ? 'cheer' : 'laugh'); await wait(1050); a.play('run', { fade: 0.12, props: keep }); a.speed = 1.3;
+      } else { // nothing to steal (or kids mode): just says hi
+        await go(...at(cardEl.querySelector('.cell[data-i="12"]') || cardEl), 320); a.speed = 1; a.turn(0).play('wave'); deed(); await wait(1500); a.play('laugh'); await wait(1100); a.play('run', { fade: 0.12 }); a.speed = 1.3;
+      }
+      await go(window.innerWidth + 20, Y - 30, Math.max(350, (window.innerWidth - X) * 1.5));
+    })().catch(() => {}).then(() => { deed(); a.stop(); box.remove(); resolve(true); });
+  });
+}
+// the sugar-rush elf bouncing all over a board; returns a function that stops him
+function elfSugarOn(cardEl, size) {
+  if (!ElfShow.ready) return null;
+  const box = document.createElement('div'); box.className = 'elfact'; box.style.cssText = `width:${size}px;height:${size}px`; document.body.appendChild(box);
+  const a = ElfShow.put(box, 'sugar', { w: size, view: { h: 4.2, y: 1.6 } }); if (!a) { box.remove(); return null; }
+  const hop = () => {
+    const c = [...cardEl.querySelectorAll('.cell')]; if (!c.length) return; const r = c[Math.floor(Math.random() * c.length)].getBoundingClientRect(); if (!r.width) { box.style.opacity = 0; return; }
+    box.style.opacity = 1; box.style.transition = 'transform .32s cubic-bezier(.3,1.4,.6,1)'; box.style.transform = `translate(${r.left + r.width / 2 - size / 2}px,${r.top + r.height / 2 - size * 0.86}px)`;
+  };
+  hop(); const iv = setInterval(hop, 480);
+  return () => { clearInterval(iv); a.stop(); box.remove(); };
+}
+
+async function elfAnimate(cardEl, ev, onDeed) {
+  let did = false; const once = () => { if (!did) { did = true; onDeed(); } };
+  if (ElfShow.ready && await elfAct(cardEl, ev, once)) return;
+  return elfEmojiAct(cardEl, ev, once);
+}
+
 // the elf darts around the board (a couple of fake-outs), does the deed fast, and runs off
-function elfAnimate(cardEl, ev, onDeed) {
+function elfEmojiAct(cardEl, ev, onDeed) {
   return new Promise(resolve => {
     const elf = document.createElement('div');
     elf.className = 'elfwalker';

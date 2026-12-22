@@ -145,6 +145,9 @@
   #freeze b { font-size: 56px; }
   #patLine.flash { animation: patflash .5s ease-in-out 3; }
   @keyframes patflash { 50% { background: var(--gold); color: #222; transform: scale(1.06); } }
+  .elfact { position: fixed; left: 0; top: 0; z-index: 70; pointer-events: none; will-change: transform; filter: drop-shadow(0 5px 5px rgba(0,0,0,.35)); }
+  canvas.elf3d { max-width: 100%; }
+  #elfModal .elfhead:has(canvas) { margin: -6px 0 -14px; }
   #card .cell.elfwiggle { animation: elfshake .1s linear infinite; }
   .elfpuff { position: fixed; z-index: 71; font-size: 40px; pointer-events: none; animation: puff .9s ease-out forwards; }
   @keyframes puff { from { transform: scale(.3); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
@@ -622,7 +625,7 @@ async function readQR(file) {
 }
 
 // ---------- the sugar-rush elf ----------
-let sugarSeen = undefined, sugarEnd = 0, sugarMine = false;
+let sugarElf = null, sugarSeen = undefined, sugarEnd = 0, sugarMine = false;
 function handleSugar(s) {
   const b = s.berserk, bar = $('sugarBar');
   if (b) sugarEnd = Date.now() + b.left;
@@ -631,7 +634,7 @@ function handleSugar(s) {
     sugarMine = b.isMe;
   }
   if (!b && sugarSeen && sugarMine) {
-    $('resEmoji').textContent = '💥🧝💤';
+    $('resEmoji').textContent = '💥🧝💤'; ElfShow.put($('resEmoji'), 'crash', { w: 210, view: { h: 3.1, y: 1.05 } });
     $('resTitle').textContent = 'The elf crashed!';
     $('resText').textContent = 'He finally fell asleep… but look at your board! 😱 Better fix it. (Psst: listen to the caller next time 😉)';
     $('resultModal').classList.add('show');
@@ -639,6 +642,7 @@ function handleSugar(s) {
   }
   sugarSeen = b ? b.id : null;
   $('card').classList.toggle('sugar', !!(b && b.isMe));
+  if (b && b.isMe) { if (!sugarElf) sugarElf = elfSugarOn($('card'), Math.min(170, innerWidth * .4)); } else if (sugarElf) { sugarElf(); sugarElf = null; }
   bar.classList.toggle('show', !!b);
   bar.classList.toggle('me', !!(b && b.isMe));
   showSugarBar();
@@ -652,6 +656,7 @@ function showSugarBar() {
     : `🍭 The sugar-rush elf is going wild on ${esc(b.name)}'s board! (${left}s)`;
 }
 setInterval(showSugarBar, 500);
+setTimeout(() => ElfShow.load(), 1500); // get the animated elf ready in the background
 
 function showResult(c) {
   const kids = state && state.kids;
@@ -703,7 +708,7 @@ function handleNap(s) {
   if (!nap || seenElf.has(nap.id)) return;
   seenElf.add(nap.id); localStorage.setItem(KEY + ':elf', JSON.stringify([...seenElf].slice(-30)));
   $('elfModal').classList.remove('show');
-  $('resEmoji').textContent = '🧝📚';
+  $('resEmoji').textContent = '🧝📚'; ElfShow.put($('resEmoji'), 'shelf', { w: 250, h: 210, view: { h: 3, y: 0.95 } });
   $('resTitle').textContent = s.kids ? 'The elf is on the shelf! But first…' : 'The elf is on the shelf… but you pay the price!';
   $('resText').textContent = nap.text;
   $('resultModal').classList.add('show');
@@ -729,6 +734,7 @@ function handleElf(s) {
     $('elfTargets').innerHTML = elf.targets.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<button class="btn" data-id="${t.id}">${esc(t.name)}</button>`).join('') +
       `<button class="btn gold rand" data-id="random">🎲 Surprise me (random)</button>`;
     $('elfModal').classList.add('show');
+    if (!$('elfModal').querySelector('.elfhead canvas')) ElfShow.put($('elfModal').querySelector('.elfhead'), 'talk', { w: 190, view: { h: 3.15, y: 1.45 } });
   } else if (!elfBusy) {
     $('elfModal').classList.remove('show'); elfLetterFor = null;
   }

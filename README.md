@@ -123,3 +123,14 @@ guests join by scanning a QR code with their phones.
 - Run several games at once from the home page; each has its own QR code.
 
 Games are saved to games-data.json, so restarting the computer or server won't lose them.
+
+## The animated Naughty Elf
+
+The elf is a real 3D cartoon character (`src/elf3d/`): `model.js` sculpts him, `clips.js` holds his moves, `index.js` plays them.
+See every move at **/elf** on the site. He appears at Christmas; other seasons still use their emoji mascot, and any device
+that can't do 3D shows the emoji too. The game uses the built file `public/elf3d.js`. After changing `src/elf3d`, rebuild it:
+
+```
+npm install --no-save three@0.188 esbuild
+npx esbuild src/elf3d/index.js --bundle --minify --format=iife --target=es2019 --outfile=public/elf3d.js
+```

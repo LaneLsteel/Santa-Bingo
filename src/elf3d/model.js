@@ -1,0 +1,417 @@
+// The Naughty Elf, sculpted in code: chunky toy-like 3D character with bendy limbs, a drawn face and a floppy hat.
+// He faces +z, stands on y = 0 and is about 2.5 units tall. His LEFT is +x.
+import {
+  BufferGeometry, BufferAttribute, CanvasTexture, CapsuleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry,
+  Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Path, PerspectiveCamera, PCFShadowMap, PlaneGeometry,
+  Quaternion, RepeatWrapping, Scene, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, WebGLRenderer,
+} from 'three';
+
+const V = (x, y, z) => new Vector3(x, y, z);
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
+
+export const COL = {
+  skin: '#ffbe8c', skinDark: '#e58a55', blush: '#f0705a', nose: '#ef8560',
+  green: '#3fa535', greenDark: '#1d6b2a', red: '#d8262c', redDark: '#8e1220',
+  gold: '#ffc22e', brown: '#6b3a1c', hair: '#b4501a', white: '#fff6e8', belt: '#5a2e16',
+};
+
+// ---------- materials: matte toy paint + a bright fake rim light, like a mobile-game render ----------
+function paintMat(opts = {}) {
+  const m = new MeshStandardMaterial({ vertexColors: !opts.map && !opts.color, roughness: 0.62, metalness: 0, ...opts });
+  m.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float rimF = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.6);
+      totalEmissiveRadiance += (diffuseColor.rgb * 0.75 + vec3(0.10, 0.09, 0.05)) * rimF * smoothstep(-0.5, 0.9, normal.y + normal.x * 0.35);`);
+  };
+  return m;
+}
+const c3 = hex => new Color(hex);
+
+// paint a geometry per vertex: fn(position, normal) -> Color
+function paint(geo, fn) {
+  if (!geo.attributes.normal) geo.computeVertexNormals();
+  const p = geo.attributes.position, n = geo.attributes.normal, out = new Float32Array(p.count * 3), a = V(), b = V();
+  for (let i = 0; i < p.count; i++) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(n, i); fn(a, b).toArray(out, i * 3); }
+  geo.setAttribute('color', new BufferAttribute(out, 3));
+  return geo;
+}
+// hand-painted look: dark at the bottom, light at the top
+const shade = (dark, light, y0, y1) => { const d = c3(dark), l = c3(light); return p => d.clone().lerp(l, smooth(y0, y1, p.y)); };
+
+// a surface from a function of (u, v) in 0..1
+function surf(nu, nv, f, closedU = true) {
+  const pos = [], idx = [], uv = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const p = f(i / nu, j / nv); pos.push(p.x, p.y, p.z); uv.push(i / nu, j / nv); }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; idx.push(a, b, d, a, d, c); }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx);
+  g.computeVertexNormals();
+  if (closedU) { // hide the seam
+    const n = g.attributes.normal;
+    for (let j = 0; j <= nv; j++) { const a = j * (nu + 1), b = a + nu; const v = V(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize(); n.setXYZ(a, v.x, v.y, v.z); n.setXYZ(b, v.x, v.y, v.z); }
+  }
+  return g;
+}
+
+// ---------- a bendy tube whose center line can change every frame (arms, legs, hat, ears, shoe tips) ----------
+class Tube {
+  constructor(rings, sides, mat, flat = 1) {
+    this.rings = rings; this.sides = sides; this.flat = flat;
+    const n = rings * (sides + 1), g = this.geo = new BufferGeometry(), idx = [], uv = new Float32Array(n * 2);
+    this.p = new Float32Array(n * 3); this.n = new Float32Array(n * 3);
+    for (let j = 0; j < rings; j++) for (let i = 0; i <= sides; i++) { uv[(j * (sides + 1) + i) * 2] = i / sides; uv[(j * (sides + 1) + i) * 2 + 1] = j / (rings - 1); }
+    for (let j = 0; j < rings - 1; j++) for (let i = 0; i < sides; i++) { const a = j * (sides + 1) + i, b = a + 1, c = a + sides + 1, d = c + 1; idx.push(a, b, d, a, d, c); }
+    g.setAttribute('position', new BufferAttribute(this.p, 3)); g.setAttribute('normal', new BufferAttribute(this.n, 3)); g.setAttribute('uv', new BufferAttribute(uv, 2)); g.setIndex(idx);
+    this.mesh = new Mesh(g, mat); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
+  }
+  set(pts, radii, ref = V(0, 0, 1)) {
+    const { rings, sides, p, n, flat } = this, T = V(), N = V(), B = V(), q = V();
+    N.copy(ref);
+    for (let j = 0; j < rings; j++) {
+      T.subVectors(pts[Math.min(j + 1, rings - 1)], pts[Math.max(j - 1, 0)]).normalize();
+      N.addScaledVector(T, -N.dot(T)).normalize(); B.crossVectors(T, N);
+      const r = radii[j], dr = (radii[Math.min(j + 1, rings - 1)] - radii[Math.max(j - 1, 0)]) / (pts[Math.min(j + 1, rings - 1)].distanceTo(pts[Math.max(j - 1, 0)]) + 1e-5);
+      for (let i = 0; i <= sides; i++) {
+        const a = (i / sides) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), k = (j * (sides + 1) + i) * 3;
+        q.set(0, 0, 0).addScaledVector(N, c * r * flat).addScaledVector(B, s * r);
+        p[k] = pts[j].x + q.x; p[k + 1] = pts[j].y + q.y; p[k + 2] = pts[j].z + q.z;
+        q.set(0, 0, 0).addScaledVector(N, c / flat).addScaledVector(B, s).normalize().addScaledVector(T, -clamp(dr, -2, 2)).normalize();
+        n[k] = q.x; n[k + 1] = q.y; n[k + 2] = q.z;
+      }
+    }
+    this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true;
+    return this;
+  }
+}
+const curvePts = (ctrl, n) => { // smooth line through control points
+  const out = [], m = ctrl.length - 1;
+  for (let k = 0; k < n; k++) {
+    const x = (k / (n - 1)) * m, i = Math.min(m - 1, Math.floor(x)), t = x - i;
+    const a = ctrl[Math.max(0, i - 1)], b = ctrl[i], c = ctrl[i + 1], d = ctrl[Math.min(m, i + 2)];
+    const h = (q, w, e, r) => 0.5 * (2 * w + (e - q) * t + (2 * q - 5 * w + 4 * e - r) * t * t + (3 * w - q - 3 * e + r) * t * t * t);
+    out.push(V(h(a.x, b.x, c.x, d.x), h(a.y, b.y, c.y, d.y), h(a.z, b.z, c.z, d.z)));
+  }
+  return out;
+};
+const curveNum = (ctrl, n) => curvePts(ctrl.map(r => V(r, 0, 0)), n).map(p => Math.max(0.001, p.x));
+function staticTube(ctrl, radii, rings, sides, mat, colorFn, flat = 1, ref) {
+  const t = new Tube(rings, sides, mat, flat).set(curvePts(ctrl, rings), curveNum(radii, rings), ref);
+  paint(t.geo, colorFn); return t.mesh;
+}
+
+// ---------- head shape ----------
+function headAt(d, k = 1) { // d = unit direction -> point on the head
+  const w = 0.53 * (1 + 0.13 * bump(d.y, -0.28, 0.34) - 0.05 * smooth(0.3, 1, d.y));
+  const jaw = smooth(-0.55, -1, d.y);
+  return V(d.x * w * (1 - 0.22 * jaw), d.y * 0.49, d.z * 0.49 * (1 + 0.06 * bump(d.y, -0.3, 0.3)) + 0.05 * jaw * (d.z > -0.2 ? 1 : 0)).multiplyScalar(k);
+}
+
+const shadowed = m => { m.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); return m; };
+const sphere = (r, mat, sx = 1, sy = 1, sz = 1, w = 24, h = 18) => { const m = new Mesh(new SphereGeometry(r, w, h), mat); m.scale.set(sx, sy, sz); return m; };
+
+function bell(r) {
+  const g = new Group(), gold = paintMat({ color: COL.gold, roughness: 0.28, metalness: 0.25 }), dark = new MeshStandardMaterial({ color: '#5d3606' });
+  g.add(sphere(r, gold)); const slit = new Mesh(new TorusGeometry(r * 0.98, r * 0.1, 6, 24), gold); slit.rotation.x = Math.PI / 2; g.add(slit);
+  const hole = sphere(r * 0.24, dark, 1, 1, 1, 10, 8); hole.position.set(0, -r * 0.45, r * 0.82); g.add(hole);
+  return shadowed(g);
+}
+
+// ---------- the whole character ----------
+export class ElfModel {
+  constructor() {
+    const s = this.scene = new Scene();
+    this.root = new Group(); s.add(this.root);
+    this.mat = paintMat(); this.mat2 = paintMat({ side: DoubleSide });
+    this.body = new Group(); this.root.add(this.body); // pivot at the hips
+    this.buildTorso(); this.buildHead(); this.buildHat(); this.buildLimbs(); this.buildProps(); this.buildFloor(); this.buildLights();
+    this.camera = new PerspectiveCamera(20, 1, 0.1, 60);
+  }
+
+  buildLights() {
+    const s = this.scene;
+    s.add(new HemisphereLight('#fff3e0', '#a0787a', 1.75));
+    const key = this.key = new DirectionalLight('#fff0d2', 2.7); key.position.set(-2.4, 5.2, 4.6); key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 2.6, bottom: -2.2, near: 1, far: 14 });
+    key.shadow.radius = 5; key.shadow.bias = -0.0008; key.shadow.normalBias = 0.03; key.shadow.intensity = 0.6;
+    key.target.position.set(0, 1.1, 0); s.add(key, key.target);
+    const rim = new DirectionalLight('#8fd0ff', 1.5); rim.position.set(3.5, 3, -4); s.add(rim);
+  }
+
+  buildFloor() {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 4, 64, 64, 62);
+    g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(0.55, 'rgba(0,0,0,.3)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    this.blob = new Mesh(new PlaneGeometry(1.9, 1.3), new MeshBasicMaterial({ map: new CanvasTexture(c), transparent: true, depthWrite: false }));
+    this.blob.rotation.x = -Math.PI / 2; this.blob.renderOrder = -1; this.scene.add(this.blob);
+  }
+
+  buildTorso() {
+    const b = this.body, TAU = Math.PI * 2;
+    // tunic: flared, with a pointy hem
+    const prof = [[0.45, -0.1], [0.43, 0.0], [0.385, 0.12], [0.37, 0.24], [0.38, 0.36], [0.355, 0.48], [0.29, 0.6], [0.19, 0.68], [0.12, 0.71]];
+    const at = v => { const x = v * (prof.length - 1), i = Math.min(prof.length - 2, Math.floor(x)), t = x - i, e = t * t * (3 - 2 * t) * 0.5 + t * 0.5; return [lerp(prof[i][0], prof[i + 1][0], e), lerp(prof[i][1], prof[i + 1][1], e)]; };
+    const tri = u => Math.abs(((u % 1) + 1) % 1 * 2 - 1); // 1 at the points, 0 between
+    const tunic = surf(80, 26, (u, v) => { const [r, y] = at(v), hem = smooth(0.16, 0, v) * tri(u * 10 + 0.5); const a = u * TAU; return V(Math.sin(a) * r * (1 + hem * 0.05), y - hem * 0.12, Math.cos(a) * r * 0.9 + 0.03 * bump(y, 0.22, 0.2) * Math.max(0, Math.cos(a))); });
+    const gr = shade(COL.greenDark, '#5cc545', -0.2, 0.55); paint(tunic, gr);
+    b.add(shadowed(new Mesh(tunic, this.mat2)));
+    // red under-shorts so nothing is hollow
+    const under = sphere(0.34, paintMat({ color: COL.redDark }), 1, 0.6, 0.85); under.position.y = 0.0; b.add(under);
+    // belt + buckle
+    const belt = surf(48, 6, (u, v) => { const a = u * TAU, r = 0.392 + 0.03 * Math.sin(v * Math.PI); return V(Math.sin(a) * r, 0.11 + v * 0.13, Math.cos(a) * r * 0.92 + 0.015 * Math.max(0, Math.cos(a))); });
+    paint(belt, shade('#3d1c0c', '#8a4a22', 0.1, 0.25)); b.add(shadowed(new Mesh(belt, this.mat2)));
+    const sh = new Shape(), R = (o, w, h, r) => { o.moveTo(-w + r, -h); o.lineTo(w - r, -h); o.quadraticCurveTo(w, -h, w, -h + r); o.lineTo(w, h - r); o.quadraticCurveTo(w, h, w - r, h); o.lineTo(-w + r, h); o.quadraticCurveTo(-w, h, -w, h - r); o.lineTo(-w, -h + r); o.quadraticCurveTo(-w, -h, -w + r, -h); };
+    R(sh, 0.125, 0.105, 0.035); const hole = new Path(); R(hole, 0.07, 0.052, 0.015); sh.holes.push(hole);
+    const gold = paintMat({ color: COL.gold, roughness: 0.3, metalness: 0.25 });
+    const buckle = new Mesh(new ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelSize: 0.014, bevelThickness: 0.014, bevelSegments: 3, curveSegments: 6 }), gold);
+    buckle.position.set(0, 0.175, 0.385); b.add(shadowed(buckle));
+    // gold buttons
+    for (const [y, z] of [[0.36, 0.352], [0.48, 0.325]]) { const k = sphere(0.034, gold, 1, 1, 0.6, 14, 10); k.position.set(0, y, z); b.add(shadowed(k)); }
+    // big pointy red collar
+    const collar = surf(84, 10, (u, v) => { const a = u * TAU, k = tri(u * 7 + 0.5), out = 1 - v, r = 0.13 + out * (0.25 + 0.075 * k); return V(Math.sin(a) * r, 0.735 - out * out * (0.17 + 0.1 * k), Math.cos(a) * r * 0.95); });
+    paint(collar, shade(COL.redDark, '#f2433b', 0.5, 0.74)); b.add(shadowed(new Mesh(collar, this.mat2)));
+    const inner = surf(84, 10, (u, v) => { const a = u * TAU, k = tri(u * 7 + 0.5), out = 1 - v, r = 0.13 + out * (0.23 + 0.075 * k); return V(Math.sin(a) * r, 0.71 - out * out * (0.17 + 0.1 * k), Math.cos(a) * r * 0.95); });
+    paint(inner, () => c3(COL.redDark)); b.add(new Mesh(inner, this.mat2));
+    for (const i of [0, 1, 6]) { const a = (i / 7) * TAU, q = bell(0.036); q.position.set(Math.sin(a) * 0.45, 0.475, Math.cos(a) * 0.435); b.add(q); }
+  }
+
+  buildHead() {
+    const h = this.head = new Group(); this.body.add(h); h.position.y = 0.66; // pivot at the neck
+    const g = this.headIn = new Group(); g.position.y = 0.43; h.add(g);
+    // skull with painted cheeks
+    const TAU = Math.PI * 2, skin = c3(COL.skin), dark = c3(COL.skinDark), blush = c3(COL.blush), lightS = c3('#ffd3a6');
+    const skull = surf(64, 44, (u, v) => { const a = u * TAU, p = (v - 0.5) * Math.PI; return headAt(V(Math.sin(a) * Math.cos(p), Math.sin(p), Math.cos(a) * Math.cos(p))); });
+    const skinAt = p => { const c = skin.clone().lerp(dark, 0.75 * smooth(-0.12, -0.5, p.y)).lerp(lightS, 0.5 * smooth(-0.05, 0.3, p.y)); const k = Math.max(bump(Math.hypot(Math.abs(p.x) - 0.35, p.y + 0.14), 0, 0.12), 0); return c.lerp(blush, 0.62 * k * smooth(0.05, 0.3, p.z)); };
+    paint(skull, skinAt); g.add(shadowed(new Mesh(skull, this.mat)));
+    // nose: big and round
+    const nose = sphere(0.125, null, 1.05, 0.95, 1.05); nose.geometry = paint(nose.geometry.clone(), shade('#d25a35', '#ff9f78', -0.1, 0.09)); nose.material = this.mat; nose.position.set(0, -0.085, 0.555); g.add(shadowed(nose)); this.nose = nose;
+    // eyes
+    const white = paintMat({ color: '#ffffff', roughness: 0.25 }), black = new MeshStandardMaterial({ color: '#140a08', roughness: 0.2 }), glint = new MeshBasicMaterial({ color: '#ffffff' });
+    const lidMat = this.mat, cap = (r, th) => new SphereGeometry(r, 28, 10, 0, TAU, 0, th).rotateX(Math.PI / 2); // cap that looks at +z
+    this.eyes = [1, -1].map(side => {
+      const e = new Group(); e.position.set(side * 0.185, 0.045, 0.39); e.scale.set(0.158, 0.19, 0.135); e.rotation.y = side * 0.2; g.add(e);
+      const ball = new Mesh(new SphereGeometry(1, 28, 20), white); ball.receiveShadow = true; e.add(ball);
+      const look = new Group(); e.add(look);
+      const iris = new Mesh(paint(cap(1.012, 0.56), p => c3('#0f5c22').lerp(c3('#8fe04a'), smooth(0.45, -0.45, p.y))), paintMat({ roughness: 0.2 }));
+      const ring = new Mesh(cap(1.007, 0.62), new MeshStandardMaterial({ color: '#0b2f14', roughness: 0.3 }));
+      const pupil = new Mesh(cap(1.02, 0.31), black); const g1 = new Mesh(cap(1.035, 0.15), glint); g1.rotation.set(-0.36, -0.3, 0); const g2 = new Mesh(cap(1.035, 0.07), glint); g2.rotation.set(0.3, 0.28, 0);
+      const iw = new Group(); iw.add(ring, iris, pupil); look.add(iw, g1, g2);
+      const lidG = () => paint(new SphereGeometry(1.09, 28, 12, 0, TAU, 0, Math.PI / 2), p => c3('#e39a68').lerp(c3('#c9713f'), smooth(0.35, 0, p.y)));
+      const up = new Mesh(lidG(), lidMat), low = new Mesh(lidG(), lidMat); low.scale.set(0.985, -0.985, 0.985); low.material = this.mat2;
+      const lash = new Mesh(new TorusGeometry(1.13, 0.075, 8, 30, Math.PI).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: '#5a2010', roughness: 0.6 })); up.add(lash);
+      const uw = new Group(), lw = new Group(); uw.add(up); lw.add(low); e.add(uw, lw);
+      return { side, e, look, iris: iw, pupil, up, low, uw, lw };
+    });
+    // eyebrows
+    this.brows = [1, -1].map(side => {
+      const w = new Group(); w.position.set(side * 0.2, 0.31, 0.475); g.add(w);
+      const m = staticTube([V(-0.16 * side, -0.015, 0.035), V(-0.05 * side, 0.03, 0.03), V(0.07 * side, 0.035, -0.02), V(0.19 * side, -0.02, -0.12)], [0.012, 0.047, 0.043, 0.006], 14, 12, this.mat, shade('#7d300c', '#d56a26', -0.05, 0.08)); w.add(m);
+      return { side, w };
+    });
+    // mouth: painted on a patch that hugs the face
+    const mc = this.mc = document.createElement('canvas'); mc.width = 320; mc.height = 224; this.mx = mc.getContext('2d');
+    const mt = this.mt = new CanvasTexture(mc); mt.colorSpace = SRGBColorSpace; mt.generateMipmaps = false; mt.minFilter = 1006;
+    const patch = surf(28, 20, (u, v) => { const a = (u - 0.5) * 1.5, p = -1.02 + v * 0.92; return headAt(V(Math.sin(a) * Math.cos(p), Math.sin(p), Math.cos(a) * Math.cos(p)), 1.008); }, false);
+    this.mouth = new Mesh(patch, paintMat({ map: mt, transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 })); this.mouth.receiveShadow = true; g.add(this.mouth);
+    // pointy ears
+    this.ears = [1, -1].map(side => {
+      const w = new Group(); w.position.set(side * 0.5, 0.0, -0.02); g.add(w);
+      const ctrl = [V(-0.08 * side, -0.02, 0), V(0.1 * side, 0.0, 0.01), V(0.27 * side, 0.09, -0.02), V(0.43 * side, 0.2, -0.08), V(0.56 * side, 0.33, -0.14)];
+      w.add(staticTube(ctrl, [0.12, 0.175, 0.15, 0.085, 0.004], 18, 16, this.mat, p => skinAt(V(0, p.y + 0.12, 0)).lerp(blush, 0.5 * smooth(0.25, 0.56, Math.abs(p.x))), 0.42));
+      const ic = ctrl.map((p, i) => p.clone().add(V(0.02 * side, -0.005, [0.02, 0.055, 0.05, 0.03, 0][i])));
+      w.add(staticTube(ic, [0.03, 0.105, 0.085, 0.035, 0.002], 14, 12, this.mat, () => c3('#d9694a'), 0.3));
+      return { side, w };
+    });
+    // hair: a scruffy swoop and sideburns
+    const hc = shade('#8a370e', '#e07a2e', -0.05, 0.35), tuft = (a, b, c, r) => g.add(staticTube([V(...a), V(...b), V(...c)], [r * 0.7, r, 0.004], 12, 10, this.mat, hc));
+    tuft([0.02, 0.4, 0.33], [0.14, 0.4, 0.49], [0.3, 0.31, 0.5], 0.062); tuft([-0.04, 0.4, 0.33], [0.03, 0.41, 0.5], [0.12, 0.29, 0.555], 0.056); tuft([-0.1, 0.4, 0.32], [-0.16, 0.4, 0.47], [-0.28, 0.33, 0.475], 0.05);
+    for (const k of [1, -1]) { tuft([k * 0.47, 0.24, 0.12], [k * 0.53, 0.1, 0.15], [k * 0.5, -0.07, 0.22], 0.06); tuft([k * 0.48, 0.2, 0.0], [k * 0.56, 0.12, 0.05], [k * 0.6, 0.0, 0.13], 0.045); }
+    const back = sphere(0.5, null, 1.05, 0.9, 0.9); back.geometry = paint(back.geometry.clone(), shade('#8a370e', '#c9631f', -0.3, 0.3)); back.material = this.mat; back.position.set(0, 0.03, -0.08); back.scale.set(1.06, 0.86, 0.94); g.add(shadowed(back));
+  }
+
+  buildHat() {
+    // brim: a chunky red band with points, tilted back a little
+    const TAU = Math.PI * 2, brim = this.brim = new Group(); brim.position.set(0, 0.3, -0.03); brim.rotation.x = -0.27; this.headIn.add(brim);
+    const tri = u => Math.abs((u % 1) * 2 - 1);
+    const band = surf(90, 14, (u, v) => { const a = u * TAU, k = tri(u * 9), t = v * TAU, up = Math.max(0, Math.sin(t)); const r = 0.5 + 0.05 * Math.cos(t); return V(Math.sin(a) * r * 1.03, 0.055 + Math.sin(t) * 0.085 + up * k * 0.1, Math.cos(a) * r * 0.99); });
+    paint(band, shade(COL.redDark, '#f5473d', -0.05, 0.17)); brim.add(shadowed(new Mesh(band, this.mat2)));
+    const fill = sphere(0.5, null, 0.99, 0.5, 0.97); fill.geometry = paint(fill.geometry.clone(), () => c3('#7d300c')); fill.material = this.mat; fill.position.set(0, -0.02, 0); brim.add(fill);
+    this.hatN = 12;
+    this.hatTube = new Tube(this.hatN, 28, paintMat()); // drawn in world space, moved by springs
+    const l = c3('#64cc4a'), d = c3(COL.greenDark), m = c3(COL.green), col = new Float32Array(this.hatN * 29 * 3);
+    for (let j = 0; j < this.hatN; j++) for (let i = 0; i <= 28; i++) m.clone().lerp(d, 0.55 * smooth(3, 0, j)).lerp(l, 0.55 * smooth(3, 10, j)).toArray(col, (j * 29 + i) * 3);
+    this.hatTube.geo.setAttribute('color', new BufferAttribute(col, 3));
+    this.scene.add(this.hatTube.mesh); this.hatBell = bell(0.088); this.scene.add(this.hatBell);
+    this.hatRest = curvePts([V(0, 0.04, 0), V(0, 0.22, -0.01), V(0.02, 0.42, -0.05), V(0.1, 0.6, -0.16), V(0.25, 0.65, -0.28), V(0.4, 0.54, -0.36), V(0.48, 0.37, -0.36)], this.hatN);
+    this.hatR = curveNum([0.47, 0.43, 0.34, 0.235, 0.15, 0.085, 0.035], this.hatN);
+  }
+
+  buildLimbs() {
+    // striped stockings
+    const c = document.createElement('canvas'); c.width = 8; c.height = 128; const x = c.getContext('2d');
+    for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#fff4e4' : '#dc2a2e'; x.fillRect(0, i * 16, 8, 16); }
+    const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.wrapS = RepeatWrapping; t.anisotropy = 4;
+    const sock = paintMat({ map: t }), gold = paintMat({ color: COL.gold, roughness: 0.3, metalness: 0.25 });
+    this.legs = [1, -1].map(side => {
+      const tube = new Tube(12, 16, sock); this.root.add(tube.mesh);
+      const foot = new Group(); this.root.add(foot);
+      const shoeC = shade('#5c0c16', '#ee3a36', -0.02, 0.26);
+      const body = surf(28, 20, (u, v) => { const a = u * Math.PI * 2, p = (v - 0.5) * Math.PI, d = V(Math.sin(a) * Math.cos(p), Math.sin(p), Math.cos(a) * Math.cos(p)); return V(d.x * 0.16 * (1 + 0.12 * smooth(-0.3, 0.8, d.z)), Math.max(-0.03, d.y * 0.15 * (1 - 0.18 * smooth(0, 1, d.z))) + 0.035, d.z * 0.255 + 0.07); });
+      paint(body, shoeC); foot.add(new Mesh(body, this.mat));
+      foot.add(staticTube([V(0, 0.07, 0.2), V(0, 0.08, 0.35), V(0, 0.17, 0.45), V(0, 0.28, 0.42), V(0, 0.3, 0.33)], [0.1, 0.085, 0.06, 0.042, 0.025], 16, 14, this.mat, shoeC));
+      const bl = bell(0.05); bl.position.set(0, 0.29, 0.3); foot.add(bl);
+      const sole = surf(28, 3, (u, v) => { const a = u * Math.PI * 2, r = v < 0.34 ? 0 : v < 0.67 ? 1.03 : 1.03; return V(Math.sin(a) * 0.165 * r * (1 + 0.1 * Math.cos(a)), v < 0.67 ? -0.005 : 0.03, Math.cos(a) * 0.262 * r + 0.07); });
+      paint(sole, () => c3('#4a2410')); foot.add(new Mesh(sole, this.mat2));
+      const cuff = surf(48, 8, (u, v) => { const a = u * Math.PI * 2, k = Math.abs(((u * 7) % 1) * 2 - 1), o = 1 - v; const r = 0.105 + o * (0.055 + 0.03 * k); return V(Math.sin(a) * r, 0.235 - o * (0.07 + 0.05 * k), Math.cos(a) * r - 0.01); });
+      paint(cuff, shade(COL.greenDark, '#62c94a', 0.1, 0.24)); foot.add(new Mesh(cuff, this.mat2));
+      return { side, tube, foot: shadowed(foot) };
+    });
+    // arms + hands
+    this.arms = [1, -1].map(side => {
+      const tube = new Tube(12, 18, this.mat); this.body.add(tube.mesh);
+      const col = new Float32Array(12 * 19 * 3), a = c3('#5cc545'), b = c3('#2c8a30');
+      for (let j = 0; j < 12; j++) for (let i = 0; i <= 18; i++) a.clone().lerp(b, j / 11).toArray(col, (j * 19 + i) * 3);
+      tube.geo.setAttribute('color', new BufferAttribute(col, 3));
+      const hand = new Group(); this.body.add(hand);
+      const cuff = new Mesh(new TorusGeometry(0.108, 0.05, 14, 30), paintMat({ color: '#e63433' })); cuff.rotation.x = Math.PI / 2; cuff.position.y = 0.03; hand.add(cuff);
+      const sk = shade(COL.skinDark, '#ffc899', -0.16, 0.08), palm = sphere(0.125, null, 1, 1, 1); palm.geometry = paint(palm.geometry.clone(), sk); palm.material = this.mat; palm.scale.set(0.78, 1.0, 1.02); palm.position.y = -0.1; hand.add(palm);
+      const seg = (r, l) => { const m = new Mesh(paint(new CapsuleGeometry(r, l, 6, 14), shade('#e2935f', '#ffc899', -0.1, 0.06)), this.mat); m.position.y = -l / 2 - r * 0.4; return m; };
+      const fingers = [-1, 0, 1].map(k => { const f = new Group(); f.position.set(0, -0.185, k * 0.077); f.rotation.x = -k * 0.13; f.add(seg(0.046, 0.055)); const f2 = new Group(); f2.position.y = -0.085; f2.add(seg(0.042, 0.045)); f.add(f2); hand.add(f); return { f, f2 }; });
+      const th = new Group(); th.position.set(-side * 0.035, -0.07, 0.1); th.rotation.set(-0.85, 0, 0); th.add(seg(0.046, 0.075)); hand.add(th);
+      const grip = new Group(); grip.position.set(-side * 0.075, -0.2, 0.01); hand.add(grip);
+      return { side, tube, hand: shadowed(hand), fingers, th, grip };
+    });
+  }
+
+  buildProps() {
+    const P = this.props = {}, add = (n, g) => { shadowed(g); g.visible = false; P[n] = g; };
+    // pencil (held in his right fist, tip down)
+    let g = new Group(); const cyl = (r1, r2, h, y, mat, s = 18) => { const m = new Mesh(new CylinderGeometry(r1, r2, h, s), mat); m.position.y = y; g.add(m); return m; };
+    cyl(0.055, 0.055, 0.6, 0.1, paintMat({ color: '#ffc21f', roughness: 0.4 }), 6); cyl(0.055, 0.012, 0.14, -0.27, paintMat({ color: '#f3cf9c' })); cyl(0.02, 0.002, 0.05, -0.33, paintMat({ color: '#2b2b2b' }));
+    cyl(0.06, 0.06, 0.07, 0.43, paintMat({ color: '#c9ced6', metalness: 0.4, roughness: 0.3 })); cyl(0.058, 0.055, 0.09, 0.5, paintMat({ color: '#ff7f9a' })); add('pencil', g);
+    // bingo dauber: fat bottle with an ink sponge
+    g = new Group(); cyl(0.105, 0.115, 0.3, 0.1, paintMat({ color: '#e0262f', roughness: 0.3 })); cyl(0.118, 0.118, 0.12, 0.09, paintMat({ color: '#fff4e0' })); cyl(0.08, 0.08, 0.08, -0.09, paintMat({ color: '#f7f7f7' })); cyl(0.085, 0.07, 0.06, -0.15, paintMat({ color: '#ff3b4f' })); cyl(0.07, 0.1, 0.06, 0.28, paintMat({ color: '#a5141f' })); add('dauber', g);
+    // candy cane
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 256); x.fillStyle = '#e2202b';
+    for (let i = -1; i < 9; i++) { x.beginPath(); x.moveTo(0, i * 32); x.lineTo(64, i * 32 + 32); x.lineTo(64, i * 32 + 48); x.lineTo(0, i * 32 + 16); x.fill(); }
+    const ct = new CanvasTexture(c); ct.colorSpace = SRGBColorSpace; g = new Group();
+    const cane = new Tube(28, 14, paintMat({ map: ct, roughness: 0.25 })); cane.set(curvePts([V(0, -0.3, 0), V(0, 0, 0), V(0, 0.3, 0), V(0, 0.52, 0.02), V(0, 0.63, 0.14), V(0, 0.55, 0.27), V(0, 0.42, 0.28)], 28), Array(28).fill(0.055), V(1, 0, 0)); g.add(cane.mesh);
+    for (const [y, z] of [[-0.3, 0], [0.42, 0.28]]) { const e = sphere(0.055, paintMat({ color: '#e2202b' }), 1, 1, 1, 14, 10); e.position.set(0, y, z); g.add(e); } add('cane', g);
+    // stolen bingo ball (its label is painted on)
+    g = new Group(); const bc = this.ballC = document.createElement('canvas'); bc.width = 256; bc.height = 128; const bt = this.ballT = new CanvasTexture(bc); bt.colorSpace = SRGBColorSpace;
+    this.ball = new Mesh(new SphereGeometry(0.25, 32, 22).rotateY(-Math.PI / 2), paintMat({ map: bt, roughness: 0.22 })); g.add(this.ball); add('ball', g); this.setBall('B7', '#d8262c');
+    // the shelf he sits on
+    g = new Group(); const wood = paintMat({ color: '#9a5a2b', roughness: 0.75 }), edge = paintMat({ color: '#c47a3d', roughness: 0.7 });
+    const box = (w, h, d, X, Y, Z, m) => { const q = new Mesh(new ExtrudeGeometry((() => { const s = new Shape(); s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2); s.lineTo(w / 2, h / 2); s.lineTo(-w / 2, h / 2); s.closePath(); return s; })(), { depth: d, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2 }), m); q.position.set(X, Y, Z); g.add(q); return q; };
+    box(2.5, 0.12, 0.8, 0, -0.08, -0.62, wood); box(2.54, 0.07, 0.04, 0, -0.055, 0.19, edge);
+    const books = [['#2d6cc4', 0.62, 0.16], ['#e0a21c', 0.5, 0.13], ['#8b2fa8', 0.68, 0.15]]; let bx = -1.14; for (const [col, h, w] of books) { box(w, h, 0.42, bx + w / 2, h / 2, -0.5, paintMat({ color: col })); box(w + 0.006, 0.05, 0.425, bx + w / 2, h * 0.75, -0.5, edge); bx += w + 0.025; }
+    const b2 = box(0.14, 0.6, 0.42, 1.0, 0.29, -0.5, paintMat({ color: '#1f9a58' })); b2.rotation.z = 0.24; add('shelf', g); this.scene.add(g);
+    // dizzy stars
+    g = new Group(); this.stars = [...Array(5)].map(() => { const s = new Shape(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.035 : 0.085; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } const m = new Mesh(new ExtrudeGeometry(s, { depth: 0.02, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 1 }), paintMat({ color: '#ffd83d', emissive: '#a86a00' })); g.add(m); return m; }); add('stars', g); this.scene.add(g);
+  }
+
+  setBall(text, color) {
+    if (this.ballText === text + color) return; this.ballText = text + color;
+    const x = this.ballC.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, 256, 128);
+    for (const cx of [128]) { x.save(); x.translate(cx, 64); x.scale(0.62, 1); x.fillStyle = '#fff'; x.beginPath(); x.arc(0, 0, 40, 0, 7); x.fill(); x.fillStyle = '#1a1a1a'; x.font = '900 34px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 0, 2); x.restore(); }
+    this.ballT.needsUpdate = true;
+  }
+
+  drawMouth(p) {
+    const x = this.mx, W = 320, H = 224; x.clearRect(0, 0, W, H);
+    const cx = W / 2 + p.mx * 40, w = 62 + p.mw * 62, open = clamp(p.mo) * 92, sm = p.ms * 34, top = 78; // canvas y grows downward
+    const L = [cx - w, top - sm - p.sk * 16], R = [cx + w, top - sm + p.sk * 16], up = top + sm * 0.75, lo = up + open;
+    const lip = () => { x.beginPath(); x.moveTo(...L); x.bezierCurveTo(cx - w * 0.55, up + 4, cx + w * 0.55, up + 4, ...R); };
+    x.lineCap = x.lineJoin = 'round';
+    if (open > 4) {
+      const path = () => { lip(); x.bezierCurveTo(cx + w * 0.78, lo + open * 0.32, cx - w * 0.78, lo + open * 0.32, ...L); x.closePath(); };
+      path(); x.fillStyle = '#4a0b14'; x.fill(); x.save(); path(); x.clip();
+      x.fillStyle = '#ff6f6f'; x.beginPath(); x.ellipse(cx + p.mx * 10, lo + open * 0.2 - p.to * 14, w * 0.52, Math.max(6, open * 0.42), 0, 0, 7); x.fill(); x.fillStyle = '#f2545b'; x.fillRect(cx - 2, lo - open * 0.12, 4, open);
+      const th = Math.min(30, 8 + open * 0.3); x.fillStyle = '#fffaf0'; x.beginPath(); x.moveTo(L[0], L[1] - 6); x.bezierCurveTo(cx - w * 0.55, up + 4, cx + w * 0.55, up + 4, R[0], R[1] - 6); x.lineTo(R[0], R[1] + th * 0.4); x.bezierCurveTo(cx + w * 0.55, up + th + 6, cx - w * 0.55, up + th + 6, L[0], L[1] + th * 0.4); x.fill();
+      x.fillStyle = '#4a0b14'; x.fillRect(cx - 6, up - 14, 11, th + 26); // the gap in his teeth
+      x.strokeStyle = 'rgba(190,150,120,.55)'; x.lineWidth = 2.5; for (const k of [-0.5, 0.45]) { x.beginPath(); x.moveTo(cx + w * k, up - 26); x.lineTo(cx + w * k, up + th - 2); x.stroke(); }
+      x.restore(); path(); x.strokeStyle = '#8a3a22'; x.lineWidth = 7; x.stroke();
+    } else { lip(); x.strokeStyle = '#7a2e1a'; x.lineWidth = 9; x.stroke(); }
+    if (p.ms > 0.25) { x.strokeStyle = 'rgba(160,70,40,.75)'; x.lineWidth = 6; for (const [q, k] of [[L, -1], [R, 1]]) { x.beginPath(); x.arc(q[0] - k * 3, q[1], 13, k > 0 ? -1.1 : Math.PI - 0.7, k > 0 ? 0.7 : Math.PI + 1.1); x.stroke(); } }
+    this.mt.needsUpdate = true;
+  }
+
+  // bend a limb from A to B (it stretches a little if B is too far, like rubber)
+  limb(tube, A, B, len, pole, r0, r1, bulge = 0) {
+    const d = V().subVectors(B, A), L = d.length(), half = Math.max(len, L * 1.002) / 2, h = Math.sqrt(Math.max(0, half * half - (L * L) / 4)), dir = d.clone().divideScalar(L || 1);
+    const side = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize(), mid = A.clone().add(B).multiplyScalar(0.5).addScaledVector(side, h);
+    const q = [A, A.clone().lerp(mid, 0.55).addScaledVector(side, h * 0.12), mid.clone().addScaledVector(side, -h * 0.08), B.clone().lerp(mid, 0.45).addScaledVector(side, h * 0.12), B];
+    const n = tube.rings, thin = clamp(Math.sqrt(len / Math.max(L, 0.01)), 0.72, 1.12);
+    tube.set(curvePts(q, n), [...Array(n)].map((_, i) => lerp(r0, r1, i / (n - 1)) * (L > len ? thin : 1) * (1 + bulge * Math.sin((i / (n - 1)) * Math.PI))), Math.abs(dir.z) > 0.9 ? V(1, 0, 0) : V(0, 0, 1));
+    return B.clone().sub(q[3]).normalize();
+  }
+
+  // put the whole character into pose p; st = this actor's own spring state; dt in seconds
+  apply(p, st, dt) {
+    const r = this.root; r.position.set(p.x, p.y, p.z); r.rotation.set(0, p.ry, 0); r.rotation.z = p.rz; r.rotation.x = p.rx;
+    const sq = p.sq; r.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)).multiplyScalar(p.k);
+    const HIP = 0.6; this.body.position.set(p.hx, HIP + p.hy, p.hz); this.body.rotation.set(p.bp, p.bt, p.br, 'YXZ');
+    this.head.rotation.set(p.hp, p.ht, p.hr, 'YXZ');
+    // face
+    for (const e of this.eyes) {
+      const wob = p.crazy * (e.side > 0 ? 1 : -1);
+      e.look.rotation.set(-p.ey * 0.55 + wob * 0.35, p.ex * 0.6 - e.side * 0.12 + wob * 0.3, 0); e.iris.scale.setScalar(1); e.pupil.scale.set(p.pu, p.pu, 1); e.pupil.position.z = Math.max(0, 1 - p.pu) * 0.05;
+      const lid = clamp(p.lid + (e.side > 0 ? p.winkL : p.winkR)); e.up.rotation.x = lerp(-0.75, 0.62, lid); e.uw.rotation.z = -e.side * p.lidA * 0.45; e.low.rotation.x = lerp(1.0, -0.28, clamp(Math.max(p.low, smooth(0.45, 1, lid) * 1.45), 0, 1.45)); e.lw.rotation.z = e.side * 0.12;
+    }
+    for (const b of this.brows) { b.w.position.y = 0.262 + p.by * 0.1 + (b.side > 0 ? p.bq : 0) * 0.09; b.w.rotation.z = b.side * (p.ba * 0.5); b.w.position.z = 0.475 - p.by * 0.02; }
+    for (const e of this.ears) e.w.rotation.set(0, -e.side * p.ear * 0.35, e.side * (p.ear * 0.28));
+    this.nose.scale.set(1.05 * p.no, 0.95 * p.no, 1.05 * p.no);
+    this.drawMouth(p);
+    // arms (hand targets are in body space)
+    const J = { L: this.arms[0], R: this.arms[1] };
+    for (const k of ['L', 'R']) {
+      const a = J[k], sd = a.side, S = V(sd * 0.29, 0.56, 0.0), H = V(p[k + 'x'], p[k + 'y'], p[k + 'z']);
+      const dir = this.limb(a.tube, S, H, 0.56, V(sd * (0.55 + p[k + 'e']), -0.45 + p[k + 'e'] * 0.7, -0.6), 0.128, 0.108, 0.04);
+      a.hand.position.copy(H); const q = new Quaternion().setFromUnitVectors(V(0, -1, 0), dir); a.hand.quaternion.copy(q).multiply(new Quaternion().setFromEuler(new Euler(p[k + 'rx'], p[k + 'ry'], p[k + 'rz'], 'YXZ')));
+      const c = p[k + 'c'], pt = p[k + 'pt']; a.fingers.forEach((f, i) => { const cc = i === 2 ? c * (1 - pt) : Math.max(c, pt); f.f.rotation.z = -sd * lerp(-0.08, 1.35, cc); f.f2.rotation.z = -sd * lerp(0.06, 1.5, cc); f.f.rotation.x = -(i - 1) * lerp(0.24, 0.03, cc) - 0; });
+      a.th.rotation.set(lerp(-0.95, -0.25, c), 0, -sd * lerp(0.1, 0.9, c));
+    }
+    // legs (feet are in root space)
+    for (const l of this.legs) {
+      const k = l.side > 0 ? 'l' : 'f', F = V(p[k + 'x'], p[k + 'y'], p[k + 'z']), hip = V(l.side * 0.165, -0.0, 0).applyEuler(this.body.rotation).add(this.body.position);
+      l.foot.position.copy(F); l.foot.rotation.set(p[k + 'p'], p[k + 't'] * l.side, 0, 'YXZ');
+      const ank = V(0, 0.17, -0.02).applyEuler(l.foot.rotation).add(F); this.limb(l.tube, hip, ank, 0.55, V(l.side * 0.25, 0.1, 1), 0.112, 0.092);
+    }
+    this.root.updateMatrixWorld(true);
+    // hat: springs pull each ring toward where it would rest, so the tail lags, flops and settles
+    const M = this.brim.matrixWorld, n = this.hatN, sc = p.k;
+    const want = this.hatRest.map((q, i) => { const g = smooth(3, 11, i) * p.droop; return V(q.x * (1 - g * 0.2), q.y - g * 0.12, q.z).applyMatrix4(M); });
+    if (!st.hat || dt > 0.25) { st.hat = want.map(q => q.clone()); st.hv = want.map(() => V()); }
+    const steps = Math.max(1, Math.ceil(dt / 0.008)), h = Math.min(dt, 0.1) / steps, f = V();
+    for (let s = 0; s < steps; s++) for (let i = 0; i < n; i++) {
+      if (i < 3) { st.hat[i].copy(want[i]); continue; }
+      const t = (i - 2) / (n - 3), stiff = lerp(900, 95, Math.sqrt(t)), damp = lerp(38, 7.5, Math.sqrt(t));
+      f.subVectors(want[i], st.hat[i]).multiplyScalar(stiff).addScaledVector(st.hv[i], -damp); st.hv[i].addScaledVector(f, h); st.hat[i].addScaledVector(st.hv[i], h);
+      const lim = 0.09 + 0.42 * t, off = f.subVectors(st.hat[i], want[i]); if (off.length() > lim * sc) st.hat[i].copy(want[i]).add(off.setLength(lim * sc));
+    }
+    this.hatTube.set(st.hat, this.hatR.map((q, i) => q * sc * lerp(1 / Math.sqrt(sq), 1, i / n)), V(0, 0, 1).applyQuaternion(this.brim.getWorldQuaternion(new Quaternion())));
+    const tip = st.hat[n - 1], prev = st.hat[n - 2]; f.subVectors(tip, prev).normalize(); this.hatBell.position.copy(tip).addScaledVector(f, 0.05 * sc); this.hatBell.scale.setScalar(sc); this.hatBell.quaternion.setFromUnitVectors(V(0, -1, 0), f);
+    // floor shadow fades as he jumps
+    const up = Math.max(0, p.y); this.blob.visible = p.shadow > 0.01; this.blob.position.set(p.x + p.hx * 0.5, 0.004 + p.fl, p.z); this.blob.scale.setScalar((1 - Math.min(0.6, up * 0.35)) * p.k * (1 + p.wide)); this.blob.material.opacity = p.shadow * (1 - Math.min(0.75, up * 0.55));
+    this.scene.updateMatrixWorld();
+  }
+
+  // which props he's holding: { R: 'pencil', L: 'ball', shelf: true, stars: true }
+  hold(h, t) {
+    for (const k in this.props) this.props[k].visible = false;
+    for (const [i, k] of [[0, 'L'], [1, 'R']]) { const n = h && h[k]; if (!n) continue; const g = this.props[n]; g.visible = true; this.arms[i].grip.add(g); g.position.set(0, 0, 0); g.rotation.set(Math.PI / 2, 0, 0); g.scale.setScalar(1); if (n === 'ball') g.position.set(this.arms[i].side * 0.06, -0.24, 0); }
+    if (h && h.shelf != null) { this.props.shelf.visible = true; this.props.shelf.position.set(0, h.shelf, 0); }
+    if (this.props.ball.visible) { const b = this.props.ball; b.quaternion.copy(b.parent.getWorldQuaternion(new Quaternion()).invert()); }
+    if (h && h.stars) { const g = this.props.stars; g.visible = true; const w = this.headIn.getWorldPosition(V()); g.position.set(w.x, w.y + 0.42, w.z); this.stars.forEach((s, i) => { const a = t * 3.2 + (i / 5) * Math.PI * 2; s.position.set(Math.cos(a) * 0.66, Math.sin(a * 2) * 0.04, Math.sin(a) * 0.5); s.rotation.y = -a; }); }
+  }
+}
+
+export function makeRenderer() {
+  const c = document.createElement('canvas');
+  const r = new WebGLRenderer({ canvas: c, alpha: true, antialias: true, powerPreference: 'low-power', premultipliedAlpha: true });
+  r.setClearColor(0, 0); r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.outputColorSpace = SRGBColorSpace;
+  return r;
+}
+export { V, lerp, clamp, smooth, bump };
